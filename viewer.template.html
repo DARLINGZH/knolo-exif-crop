@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Same box, different picture · EXIF crop lab</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0c3040;--grey:#4d6570;--line:#d9e3e4;--teal:#006960;--pale:#def4e9;--orange:#ffbc57}
+body{margin:0;background:#eff3f1;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{width:min(1060px,94%);margin:0 auto;padding:32px 0}
+header,.tags,.choices,.head,footer,.summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.head,footer{justify-content:space-between}
+header{padding-bottom:15px;border-bottom:1px solid #c8d7d5}
+.label,header,.meta,.step,footer{font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.label,header,.step{color:var(--teal);text-transform:uppercase}
+h1{font-size:clamp(30px,4.2vw,49px);line-height:1.08;letter-spacing:-.045em;margin:22px 0 10px}
+h2,h3,p{margin:0}
+p{color:var(--grey)}
+.choices{margin:22px 0 14px;gap:6px}
+button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:10px 15px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+button:hover{border-color:var(--teal)}
+button:focus-visible,summary:focus-visible{outline:3px solid #b35c00;outline-offset:2px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.head{padding:17px 22px;border-bottom:1px solid var(--line)}
+.meta{background:var(--pale);border-radius:6px;padding:4px 9px;letter-spacing:.01em;color:#00594c}
+h2{font-size:20px;letter-spacing:-.02em}
+.trace{display:grid;grid-template-columns:1fr 1fr 1fr}
+figure{margin:0;padding:18px 10px;text-align:center}
+figure+figure{border-left:1px solid var(--line)}
+.pixels{display:grid;gap:4px;justify-content:center;align-content:center;min-height:240px}
+.cell{height:var(--s);width:var(--s);display:grid;place-items:center;font:600 17px ui-monospace,Consolas,monospace;border-radius:6px;background:#eef2f2;color:#64797f;border:1px solid #e3eaeb}
+.picked{background:#c3ebdd;border-color:#85cdb7;color:#004a40}
+.origin{background:var(--orange);color:#4b2a00;border-color:#d48323}
+.step{display:block}
+code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+figcaption{font-size:14px;line-height:1.4;color:var(--grey)}
+figcaption strong{display:block;font-size:15px;color:var(--ink)}
+.summary{background:#0c3040;color:white;padding:14px 22px;font-size:14px}
+.summary strong{color:var(--orange)}
+.story{display:grid;grid-template-columns:1.4fr 1fr;padding:22px;gap:34px;align-items:start}
+.story p{margin-top:9px;font-size:15px}
+aside{background:#f4f7f6;border:1px solid #e0e8e5;border-radius:10px;padding:14px;min-width:0}
+aside code{font-size:13px;display:block;margin-top:5px}
+summary{cursor:pointer;font-weight:650;font-size:14px}
+details{padding-top:9px;border-top:1px solid var(--line);margin-top:10px}
+pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+footer{padding:16px 0;font-weight:400;color:var(--grey);letter-spacing:0}
+#equivalence{font-size:14px}
+:root{--s:clamp(29px,4.2vw,41px)}
+@media(max-width:720px){
+main{padding:16px 0}
+.choices button{padding:8px 10px}
+.trace{grid-template-columns:1fr 1fr}
+figure{padding:14px 4px}
+figure:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line);border-left:0;display:flex;align-items:center;justify-content:space-evenly;gap:12px;flex-wrap:wrap}
+figure:nth-child(3) .pixels{min-height:auto}
+.step{font-size:11px;letter-spacing:0}
+.story{grid-template-columns:1fr;gap:16px;padding:16px}
+.pixels{min-height:192px;gap:2px}
+:root{--s:clamp(22px,7vw,32px)}
+.cell{font-size:14px}
+figcaption,figcaption strong{font-size:13px}
+.head{padding:14px}
+}
+</style>
+</head>
+<body><main>
+<header><span>Knolo / EXIF crop lab</span><span>05 rules · 15 synthetic pixels</span></header>
+<h1>Same box, different picture</h1>
+<p>Switch between tags 6 and 7. Both crops use the same six pixels. Watch which letter comes first.</p>
+<nav class="choices" aria-label="Examples" id="modes"></nav>
+<section class="panel" aria-live="polite">
+<div class="head"><h2 id="title"></h2><div class="tags" id="tags"></div></div>
+<div class="trace">
+<figure><span class="step">01 / Preview</span><div class="pixels" id="view"></div><figcaption><strong>Selection</strong><code id="selection"></code></figcaption></figure>
+<figure><span class="step">02 / Input buffer</span><div class="pixels" id="buffer"></div><figcaption><strong>Source bounds</strong><code id="bounds"></code></figcaption></figure>
+<figure><span class="step">03 / Output</span><div class="pixels" id="result"></div><figcaption><strong>Row order</strong><code id="order"></code></figcaption></figure>
+</div>
+<div class="summary"><strong id="first"></strong><span id="equivalence"></span></div>
+<div class="story"><article><div class="label">Retrieved rule</div><div id="text"></div></article>
+<aside><div class="label">Recorded search</div><code id="query"></code><code id="receipt"></code>
+<details><summary>View verify and cite output</summary><pre id="proof"></pre></details>
+<p>This view replays a saved example. Run <b>npm run verify</b> to check the receipts against the image.</p>
+</aside></div></section>
+<footer><span>Pixel edges · left and top included · right and bottom excluded</span><span>Offline · No photo upload</span></footer>
+</main>
+<script>
+/*CROP*/
+const data=/*DATA*/;
+const byId = id => document.getElementById(id);
+const write = (id,s) => byId(id).textContent=s;
+const raw=['ABCDE','FGHIJ','KLMNO'].map(row=>[...row]);
+const horizontal=a=>a.map(r=>[...r].reverse());
+const rotate=a=>a[0].map((_,i)=>a.map(r=>r[i]).reverse());
+function orient(a,o){
+  if([2,4,5,7].includes(o)) a=horizontal(a);
+  for(let k=[0,0,0,2,2,3,1,1,3][o]; k>0; k--) a=rotate(a);
+  return a;
+}
+const section=(a,[l,t,r,b])=>a.slice(t,b).map(row=>row.slice(l,r));
+function grid(id,rows,selected,first){
+  const el=byId(id);
+  el.style.gridTemplateColumns='repeat('+rows[0].length+',var(--s))';
+  el.replaceChildren();
+  for(const v of rows.flat()){
+    const c=document.createElement('span');
+    c.textContent=v;
+    c.className='cell'+(v===first?' origin':selected.includes(v)?' picked':'');
+    el.append(c);
+  }
+}
+const labels=['6 · Quarter turn','7 · Reflection','6 · Selfie','6 · Decoded','8 · Edge'];
+function render(i){
+  const {input,query,rule,note,verify,cite}=data[i];
+  const {orientation,crop,mirrored=false,pixels='stored'}=input;
+  const map=locate(input);
+  const upright=orient(raw,orientation);
+  const preview=mirrored?horizontal(upright):upright;
+  const buffer=pixels==='stored'?raw:upright;
+  const patch=orient(section(buffer,map.bounds),map.orientAfterCrop);
+  const out=map.mirrorAfterOrientation?horizontal(patch):patch;
+  if(JSON.stringify(out)!==JSON.stringify(section(preview,crop))) throw Error('Pixel order mismatch');
+  const first=out[0][0];
+  grid('view',preview,out.flat(),first);
+  grid('buffer',buffer,out.flat(),first);
+  grid('result',out,out.flat(),first);
+  write('selection','['+crop.join(', ')+')');
+  write('bounds','['+map.bounds.join(', ')+')');
+  write('order',out.map(row=>row.join('')).join(' / '));
+  write('title',rule[0].replace(/^# /,''));
+  write('first',first+' is the first output pixel.');
+  write('equivalence','The patch matches the preview selection in every row.');
+  write('query','“'+query+'” → '+note+'.md');
+  write('receipt',verify.receiptId);
+  write('proof',JSON.stringify({verify,cite},null,2));
+  byId('text').replaceChildren(...rule.slice(1).map(line=>{
+    const p=document.createElement('p');p.textContent=line;return p;
+  }));
+  byId('tags').replaceChildren(...['EXIF '+orientation, pixels+' buffer',mirrored?'mirrored UI':'normal UI'].map(label=>{
+    const s=document.createElement('span');s.className='meta';s.textContent=label;return s;
+  }));
+  Array.from(byId('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+}
+labels.forEach((title,i)=>{
+  const button=document.createElement('button');
+  button.textContent=title;
+  button.onclick=()=>render(i);
+  byId('modes').append(button);
+});
+render(0);
+</script></body></html>
