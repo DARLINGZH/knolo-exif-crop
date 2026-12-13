@@ -1,12 +1,18 @@
 {
   "name": "orientation-crop-lab",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Synthetic EXIF orientation and crop evidence for Knolo",
   "license": "Apache-2.0",
   "type": "module",
   "engines": { "node": ">=22.16.0" },
-  "scripts": { "test": "node --test crop.test.mjs", "demo": "node replay.mjs", "verify": "node replay.mjs --verify" },
+  "scripts": {
+    "test": "node --test crop.test.mjs lab.test.mjs",
+    "demo": "node replay.mjs",
+    "verify": "node replay.mjs --verify",
+    "check": "npm test && npm run verify && node make-viewer.mjs --check",
+    "plan": "node plan.mjs"
+  },
   "dependencies": {
     "@knolo/box": "0.1.2",
     "@knolo/cli": "6.2.11",

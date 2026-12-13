@@ -7,7 +7,7 @@ export function frame(width, height, orientation) {
   return orientation >= 5 ? [height, width] : [width, height];
 }
 
-export function locate({width, height, orientation, crop, pixels = 'stored', mirrored = false}) {
+export function locate({width, height, orientation, crop, pixels, mirrored}) {
   const [w, h] = frame(width, height, orientation);
   if (typeof mirrored !== 'boolean' || !['stored', 'upright'].includes(pixels))
     throw new TypeError('Specify a boolean mirror and a stored or upright buffer');
@@ -36,14 +36,14 @@ export function locate({width, height, orientation, crop, pixels = 'stored', mir
 }
 
 export const cases = [
-  {name:'Quarter turn', query:'clockwise portrait', note:'rotation',
-   input:{width:5,height:3,orientation:6,crop:[0,1,2,4]}, expected:[1,1,4,3]},
-  {name:'Same dimensions, opposite diagonal', query:'diagonal reflection', note:'diagonal',
-   input:{width:5,height:3,orientation:7,crop:[0,1,2,4]}, expected:[1,1,4,3]},
-  {name:'Selfie overlay', query:'selfie overlay', note:'mirror',
-   input:{width:5,height:3,orientation:6,mirrored:true,crop:[0,1,2,4]}, expected:[1,0,4,2]},
-  {name:'Already rotated', query:'normalized decoder', note:'decoder',
-   input:{width:5,height:3,orientation:6,pixels:'upright',crop:[0,1,2,4]}, expected:[0,1,2,4]},
-  {name:'Last pixel', query:'exclusive boundary', note:'edges',
-   input:{width:5,height:3,orientation:8,crop:[2,4,3,5]}, expected:[0,2,1,3]}
+  {name:'Quarter turn', proofs:['tag6','edges'], note:'rotation',
+   input:{width:5,height:3,orientation:6,crop:[0,1,2,4],pixels:'stored',mirrored:false}, expected:[1,1,4,3]},
+  {name:'Same dimensions, opposite diagonal', proofs:['tag7','edges'], note:'diagonal',
+   input:{width:5,height:3,orientation:7,crop:[0,1,2,4],pixels:'stored',mirrored:false}, expected:[1,1,4,3]},
+  {name:'Selfie overlay', proofs:['tag6','edges','mirror'], note:'mirror',
+   input:{width:5,height:3,orientation:6,mirrored:true,crop:[0,1,2,4],pixels:'stored'}, expected:[1,0,4,2]},
+  {name:'Already rotated', proofs:['tag6','edges','decoder'], note:'decoder',
+   input:{width:5,height:3,orientation:6,pixels:'upright',crop:[0,1,2,4],mirrored:false}, expected:[0,1,2,4]},
+  {name:'Last pixel', proofs:['tag8','edges'], note:'edges',
+   input:{width:5,height:3,orientation:8,crop:[2,4,3,5],pixels:'stored',mirrored:false}, expected:[0,2,1,3]}
 ];

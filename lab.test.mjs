@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {locate,cases} from './crop.mjs';
+import {inspectJPEG} from './jpeg.mjs';
+import {requests,required,relevance,replayGrid} from './rules.mjs';
+
+const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
+const rows=json('evidence/verification.json');
+const proof=id=>rows.find(row=>row.id===id);
+const read=id=>json('evidence/'+id+'.json').receipt;
+const seven=json('examples/seven.json');
+const raw=['ABCDE','FGHIJ','KLMNO'].map(s=>[...s]);
+test('15 receipt plans and eight directions, including shared documents',()=>{
+  assert.equal(rows.length,15);
+  for(const r of requests){
+    assert.equal(proof(r.id).query,r.query);
+    assert.equal(relevance(proof(r.id),read(r.id)),r.id==='short7'?'INCOMPLETE':'PASS');
+  }
+  for(let tag=1;tag<=8;tag++)for(const mirrored of [false,true])for(const pixels of ['stored','upright']){
+    const input={...seven.input,orientation:tag,mirrored,pixels,crop:[0,1,2,3]};
+    assert.deepEqual(required(input),['tag'+tag,'edges',...(mirrored?['mirror']:[]),...(pixels==='upright'?['decoder']:[])]);
+    assert(replayGrid(raw,input).ok);
+    for(let other=1;other<=8;other++)
+      assert.equal(relevance(proof('tag'+tag),read('tag'+other)),tag===other?'PASS':'WRONG_RULE');
+  }
+  assert.equal(proof('tag6').objectId,proof('tag8').objectId);
+});
+test('raw query collision, incomplete passage and wrong answer are distinct',()=>{
+  for(const n of [6,7,8]){
+    assert.deepEqual(proof('raw'+n).terms,['exif']);
+    assert.equal(proof('raw'+n).objectId,proof('tag6').objectId);
+  }
+  assert.equal(relevance(proof('tag7'),read('raw7')),'WRONG_RULE');
+  assert.equal(relevance(proof('tag7'),read('short7')),'INCOMPLETE');
+  const trial=read('tag7');trial.returned[0].end--;
+  assert.equal(relevance(proof('tag7'),trial),'INCOMPLETE');
+  const plan=locate(cases[0].input);
+  assert.deepEqual(plan.bounds,locate(seven.input).bounds);
+  const bad=replayGrid(raw,seven.input,plan);
+  assert(!bad.ok);
+  assert.deepEqual(bad.actual[0],['L','G']);
+  assert.deepEqual(bad.expected[0],['N','I']);
+  for(const c of cases)assert.deepEqual(required(c.input),c.proofs);
+  assert.notDeepEqual(required({...cases[0].input,orientation:7}),cases[0].proofs);
+});
+test('large dimensions and missing context',()=>{
+  for(const n of [4000,65535,4294967311,Number.MAX_SAFE_INTEGER]){
+    const p=locate({...seven.input,width:n,height:n,crop:[0,0,1,1]});
+    assert.deepEqual(p.bounds,[n-1,n-1,n,n]);
+  }
+  for(const k of ['mirrored','orientation','pixels'])assert.throws(()=>locate({...seven.input,[k]:undefined}));
+  assert.throws(()=>locate({...seven.input,width:2**53}));
+});
+test('JPEG headers, endian order, missing, conflicting, oversize, truncated and invalid tags',()=>{
+  const head=Buffer.from('ffd8','hex');
+  const end=Buffer.from('ffc0000b080003000501011100ffda0008010100003f0000ffd9','hex');
+  const app=(n,little)=>{const b=Buffer.from(little?
+    'ffe1002245786966000049492a0008000000010012010300010000000000000000000000':
+    'ffe100224578696600004d4d002a00000008000101120003000000010000000000000000','hex');
+    b[little?28:29]=n;return b};
+  function parse(...a){return inspectJPEG(Buffer.concat([head,...a,end]))}
+  for(let n=1;n<=8;n++)for(const le of [true,false]){
+    const m=parse(app(n,le));
+    assert.deepEqual([m.width,m.height,m.orientation],[5,3,n]);
+    assert.deepEqual(Buffer.concat(m.parts),Buffer.concat([head,end]));
+  }
+  assert.equal(parse().orientation,null);
+  assert.throws(()=>parse(app(7,true),app(6,false)));
+  for(const n of [0,9])assert.throws(()=>parse(app(n,true)));
+  const shifted=app(6,true);shifted.writeUInt32LE(0x7fffffff,14);
+  assert.throws(()=>parse(shifted));
+  const big=end.slice();big.writeUInt16BE(6000,5);big.writeUInt16BE(6000,7);
+  assert.throws(()=>inspectJPEG(Buffer.concat([head,big])),/SIZE_LIMIT/);
+  const jpeg=Buffer.concat([head,app(7,true),end]);
+  for(let i=0;i<jpeg.length-3;i++)assert.throws(()=>inspectJPEG(jpeg.subarray(0,i)));
+});
+test('JSON process verifies authentic receipts before returning a crop plan',()=>{
+  const run=(body,status)=>{
+    const proc=spawnSync(process.execPath,['plan.mjs'],{
+      input:JSON.stringify(body),cwd:import.meta.dirname,encoding:'utf8',windowsHide:true,timeout:60000});
+    assert.equal(proc.status,status==='PASS'?0:1,proc.stderr);
+    const answer=JSON.parse(proc.stdout);
+    assert.equal(answer.status,status);
+    return answer;
+  };
+  const pass=run(seven,'PASS');
+  assert.deepEqual(pass.plan.bounds,[1,1,4,3]);
+  run({...seven,proposed:{...seven.proposed,orientAfterCrop:6}},'WRONG_TRANSFORM');
+  run({...seven,proposed:{...seven.proposed,bounds:[1,1,4,2]}},'WRONG_BOUNDS');
+  for(const [id,status] of [['raw7','WRONG_RULE'],['tag6','WRONG_RULE'],['short7','INCOMPLETE'],['missing','UNVERIFIED']])
+    run({...seven,receipts:{tag7:'evidence/'+id+'.json'}},status);
+  run({input:{...seven.input,mirrored:undefined}},'NEED_CONTEXT');
+  run({input:{...seven.input,orientation:9}},'INVALID_INPUT');
+});

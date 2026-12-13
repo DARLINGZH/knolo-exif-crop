@@ -1,0 +1,113 @@
+// Optional integration test. Use installed Playwright with a fresh, isolated browser.
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { inspectJPEG } from './jpeg.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.CROP_PLAYWRIGHT||'playwright');
+process.chdir(import.meta.dirname);
+mkdirSync('.work',{recursive:true});
+const browser=await chromium.launch({channel:process.env.CROP_CHANNEL||'msedge',headless:true});
+try {
+  const page=await browser.newPage({viewport:{width:1360,height:960},locale:'en-US'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route(/^https?:/,r=>{errors.push('Unexpected network request');r.abort()});
+  await page.goto(new URL('index.html',import.meta.url).href);
+  const status=()=>page.locator('#status').textContent();
+  assert.equal(await status(),'PASS',errors.join(' '));
+  await page.screenshot({path:'.work/desktop.png',fullPage:true});
+  for (const [i,want] of ['PASS','WRONG_RULE','INCOMPLETE','WRONG_ORDER','PASS'].entries()) {
+    await page.locator('nav button').nth(i%4).click();
+    assert.equal(await status(),want);
+    assert.equal(await page.locator('#save').isEnabled(),want==='PASS');
+    if(i===3)await page.screenshot({path:'.work/fault.png',fullPage:true});
+  }
+  await page.locator('#lang').click();
+  await page.locator('nav button').nth(3).click();
+  await page.screenshot({path:'.work/compare-zh.png',fullPage:true});
+  await page.locator('nav button').first().click();
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  await page.screenshot({path:'.work/mobile.png',fullPage:true});
+  const rect=await page.locator('#screen').boundingBox();
+  await page.mouse.move(rect.x+20,rect.y+25);
+  await page.mouse.down();
+  await page.mouse.move(rect.x+112,rect.y+130);
+  await page.mouse.up();
+  assert.equal(await status(),'PASS');
+  assert.notEqual(await page.locator('#bounds').textContent(),'[160, 160, 640, 480)');
+  await page.selectOption('#buffer','unknown');
+  assert.equal(await status(),'NEED_CONTEXT');
+  assert(await page.locator('#save').isDisabled());
+  await page.locator('#reset').click();
+  // Encode one non-square image once, then insert the TIFF orientation in APP1.
+  const plain=Buffer.from(await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=47;c.height=31;
+    const g=c.getContext('2d');
+    for(let y=0;y<31;y++)for(let x=0;x<47;x++){
+      g.fillStyle='rgb('+x*5+','+y*7+','+(x+2*y)*2+')';g.fillRect(x,y,1,1);
+    }
+    return c.toDataURL('image/jpeg',.95).split(',')[1];
+  }),'base64');
+  function tagged(n) {
+    const segment=Buffer.from(n%2?'ffe1002245786966000049492a0008000000010012010300010000000000000000000000':
+      'ffe100224578696600004d4d002a00000008000101120003000000010000000000000000','hex');
+    segment[n%2?28:29]=n;
+    return Buffer.concat([plain.subarray(0,2),segment,plain.subarray(2)]);
+  }
+  for(let tag=1;tag<=8;tag++){
+    const bytes=tagged(tag);
+    assert.equal(inspectJPEG(bytes).orientation,tag);
+    writeFileSync('.work/orientation-'+tag+'.jpg',bytes);
+    await page.locator('#file').setInputFiles({name:'private-test.jpg',mimeType:'image/jpeg',buffer:bytes});
+    await page.waitForFunction(n=>document.querySelector('#origin').textContent==='JPEG · EXIF '+n,tag,{timeout:4500});
+    // Browser-native AUTO orientation is an independent reference for our stripped decode.
+    const native=await page.evaluate(async data=>{
+      const im=await createImageBitmap(new Blob([new Uint8Array(data)],{type:'image/jpeg'}));
+      const c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+      c.getContext('2d').drawImage(im,0,0);im.close();
+      const p=document.querySelector('#screen');
+      return c.width===p.width && c.height===p.height && c.toDataURL()===p.toDataURL();
+    },Array.from(bytes));
+    assert(native,'native EXIF '+tag);
+    const pixels=await page.locator('#screen').evaluate(c=>
+      Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data));
+    writeFileSync('.work/orientation-'+tag+'.rgba',Buffer.from(pixels));
+    for(const buffer of ['stored','upright'])for(const mirror of ['off','on']){
+      await page.selectOption('#buffer',buffer);await page.selectOption('#mirror',mirror);
+      await page.evaluate(()=>{
+        const fields=document.querySelectorAll('#coords input');
+        [1,3,21,26].forEach((n,i)=>fields[i].value=n);fields[3].dispatchEvent(new Event('change'));
+      });
+      assert.equal(await status(),'PASS');
+      assert.deepEqual(await page.locator('#out').evaluate(c=>[c.width,c.height]),[20,23]);
+    }
+  }
+  for (const id of ['save','report']){
+    const download=page.waitForEvent('download');
+    await page.locator('#'+id).click();
+    const data=readFileSync(await (await download).path());
+    if(id==='save'){
+      assert.equal(data.readUInt32BE(0),0x89504e47);
+      assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[20,23]);
+    }else{
+      assert.equal(JSON.parse(data).status,'PASS');
+      assert(!/private-test|data:image|GPS/i.test(data.toString()));
+    }
+  }
+  await page.evaluate(async data=>{
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)],'no-tag.jpg',{type:'image/jpeg'}));
+    document.dispatchEvent(new DragEvent('drop',{dataTransfer:transfer}));
+  },Array.from(plain));
+  await page.waitForFunction(()=>document.querySelector('#status').textContent==='NEED_CONTEXT',null,{timeout:4000});
+  await page.locator('nav button').nth(1).click();
+  await page.locator('nav button').first().click();
+  assert.equal(await status(),'NEED_CONTEXT');
+  await page.selectOption('#orientation','1');
+  assert.equal(await status(),'PASS');
+  await page.locator('#file').setInputFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from([1,2,3])});
+  await page.waitForFunction(()=>!document.querySelector('#error').hidden && document.querySelector('#error').textContent.includes('JPEG，'),null,{timeout:4000});
+  assert.deepEqual(errors,[]);
+  console.log('PASS: desktop, mobile, crop drag, file drop, 4 scenarios, 8 native JPEG comparisons, 32 buffer/mirror crops, missing and corrupt inputs, PNG and JSON exports, no HTTP requests.');
+} finally {await browser.close()}

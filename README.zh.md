@@ -1,0 +1,51 @@
+# CropProof · 同一块裁剪框，不同的画面
+
+[English](README.md) · [离线实验室](index.html) · [15 组回执验证及引用输出](evidence/verification.json) · [知识包指纹](evidence/pin.json)
+
+把 `EXIF 6`、`EXIF 7` 和 `EXIF 8` 分别交给项目锁定的 Knolo MCP 检索器，只取第一条结果。三次检索都只保留了 `exif`，返回同一篇介绍方向 6 和 8 的旋转笔记。三份回执全部有效，方向 7 需要的对角反射规则却在另一篇笔记里。
+
+## 亲手试一次
+
+下载 [index.html](index.html) 后用浏览器打开。页面可在中英文之间切换，不依赖网络。
+
+| 场景 | 可以观察到的结果 |
+|---|---|
+| 正确规则 | 根据方向 7 选择 `cropseven`，返回完整的 596 字节，允许保存 |
+| 搜索 EXIF 7 | [原始回执](evidence/raw7.json)真实有效，引用的规则不适用 |
+| 截断至 96 字节 | [第二次挂载](evidence/short7.json)找到了同一条规则，但没有返回完整内容 |
+| 颠倒行序 | 规则和坐标正确，输出像素与预览不一致，禁止保存 |
+
+这里要求回执覆盖完整笔记，含 Box 文件头。因此即便片段恰好包含答案，仍可能被保守拒绝。完整回执也无法保证相机写入的方向标签一定正确。
+
+![方向 7 的顺序反例](examples/reverse.png)
+
+可拖入本地 JPEG，拖动裁剪框或输入左、上、右、下四个边界。页面读取主图 EXIF 方向，从临时副本中移除 APP1 后解码，再按所选方向绘制。可模拟解码器已经校正方向、自拍预览镜像等情况。手动切换方向不修改原文件。无标签时需手动指定，冲突标签会被拒绝。
+
+支持常见基线或渐进式 JPEG，最大 32 MiB、1600 万像素、单边 8192 像素。页面回放已验证的规则记录，实时逐像素比较当前选区。它不会在浏览器里启动 MCP。保存 PNG 需要通过检查。JSON 报告不含原图、文件名或位置数据，但会包含方向、尺寸与选区。
+
+## 在本机重放
+
+使用 Node.js 22.16 或更高版本及 npm。只在首次安装时需要访问 npm 仓库。
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+npm run demo
+node plan.mjs examples/seven.json
+```
+
+- `check` 运行测试，从 5 篇英文笔记重建知识包，核对 SHA-256 和状态根，运行本地 MCP 检索并验证 15 份回执、引用输出和离线页。几何测试覆盖 39,200 组非空整数裁剪框。
+- `demo` 在独立的 `.work/` 子目录生成新的脱敏回执。每次回执的编号、耗时和摘要可能不同，知识包应逐字节一致。
+- `plan.mjs` 接收一个 JSON 文件或标准输入，输出裁剪方案和证据编号，拒绝时退出码为 1。该命令检查方案，不读取照片。仅使用可信的本地文件。
+
+输入示例可见 [seven.json](examples/seven.json)。宽高始终填写原文件存储尺寸。坐标使用预览原生像素，左、上包含，右、下排除。先去除控件缩放和留白。明确填写 `pixels` 为 `stored` 或 `upright`，并用布尔值 `mirrored` 指示是否存在额外镜像。方向、缓冲区状态和镜像信息缺失时会停止计算。
+
+例子的输出区域为 `[1,1,4,3]`。先在输入缓冲区裁剪，再按方向 7 变换，最后按需要执行额外镜像。将示例顶层的 `proposed.orientAfterCrop` 改成 6 可以测试错误变换。在顶层加入 `"receipts":{"tag7":"evidence/short7.json"}` 可重放证据不完整的情况。回执的相对路径从当前工作目录解析。
+
+### 可选浏览器和 Windows 测试
+
+安装 Edge 和 Playwright 后运行 `node browser.test.mjs`。如果 Playwright 不在模块搜索路径，可将 `CROP_PLAYWRIGHT` 指向已安装的 Playwright 模块目录。测试在本机生成 8 个合成 JPEG，验证方向、32 个裁剪组合、拖放、导出、手机和桌面布局。在 Windows PowerShell 中继续执行 `./windows-check.ps1`，使用 System.Drawing 独立解码，允许每个通道最多 4 级舍入差异。
+
+[指纹与完整说明](README.md) · [Apache-2.0](LICENSE) · [Knolo 挑战 #294](https://github.com/HiveForensics-AI/knolo-core/issues/294)
+
+DARLINGZH 是负责投稿的真人参赛者。OpenAI Codex 受其委托制作和测试了知识笔记、代码、插图与合成样例。知识包不包含私人照片、对话、技能或记忆。

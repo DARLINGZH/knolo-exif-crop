@@ -1,93 +1,76 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
-<title>Same box, different picture · EXIF crop lab</title>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CropProof • Knolo EXIF lab</title>
 <style>
-*{box-sizing:border-box}
-:root{--ink:#0c3040;--grey:#4d6570;--line:#d9e3e4;--teal:#006960;--pale:#def4e9;--orange:#ffbc57}
-body{margin:0;background:#eff3f1;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-main{width:min(1060px,94%);margin:0 auto;padding:32px 0}
-header,.tags,.choices,.head,footer,.summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header,.head,footer{justify-content:space-between}
-header{padding-bottom:15px;border-bottom:1px solid #c8d7d5}
-.label,header,.meta,.step,footer{font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.06em}
-.label,header,.step{color:var(--teal);text-transform:uppercase}
-h1{font-size:clamp(30px,4.2vw,49px);line-height:1.08;letter-spacing:-.045em;margin:22px 0 10px}
-h2,h3,p{margin:0}
-p{color:var(--grey)}
-.choices{margin:22px 0 14px;gap:6px}
-button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:10px 15px;cursor:pointer}
-button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
-button:hover{border-color:var(--teal)}
-button:focus-visible,summary:focus-visible{outline:3px solid #b35c00;outline-offset:2px}
-.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.head{padding:17px 22px;border-bottom:1px solid var(--line)}
-.meta{background:var(--pale);border-radius:6px;padding:4px 9px;letter-spacing:.01em;color:#00594c}
-h2{font-size:20px;letter-spacing:-.02em}
-.trace{display:grid;grid-template-columns:1fr 1fr 1fr}
-figure{margin:0;padding:18px 10px;text-align:center}
-figure+figure{border-left:1px solid var(--line)}
-.pixels{display:grid;gap:4px;justify-content:center;align-content:center;min-height:240px}
-.cell{height:var(--s);width:var(--s);display:grid;place-items:center;font:600 17px ui-monospace,Consolas,monospace;border-radius:6px;background:#eef2f2;color:#64797f;border:1px solid #e3eaeb}
-.picked{background:#c3ebdd;border-color:#85cdb7;color:#004a40}
-.origin{background:var(--orange);color:#4b2a00;border-color:#d48323}
-.step{display:block}
-code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
-figcaption{font-size:14px;line-height:1.4;color:var(--grey)}
-figcaption strong{display:block;font-size:15px;color:var(--ink)}
-.summary{background:#0c3040;color:white;padding:14px 22px;font-size:14px}
-.summary strong{color:var(--orange)}
-.story{display:grid;grid-template-columns:1.4fr 1fr;padding:22px;gap:34px;align-items:start}
-.story p{margin-top:9px;font-size:15px}
-aside{background:#f4f7f6;border:1px solid #e0e8e5;border-radius:10px;padding:14px;min-width:0}
-aside code{font-size:13px;display:block;margin-top:5px}
-summary{cursor:pointer;font-weight:650;font-size:14px}
-details{padding-top:9px;border-top:1px solid var(--line);margin-top:10px}
-pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
-footer{padding:16px 0;font-weight:400;color:var(--grey);letter-spacing:0}
-#equivalence{font-size:14px}
-:root{--s:clamp(29px,4.2vw,41px)}
-@media(max-width:720px){
-main{padding:16px 0}
-.choices button{padding:8px 10px}
-.trace{grid-template-columns:1fr 1fr}
-figure{padding:14px 4px}
-figure:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line);border-left:0;display:flex;align-items:center;justify-content:space-evenly;gap:12px;flex-wrap:wrap}
-figure:nth-child(3) .pixels{min-height:auto}
-.step{font-size:11px;letter-spacing:0}
-.story{grid-template-columns:1fr;gap:16px;padding:16px}
-.pixels{min-height:192px;gap:2px}
-:root{--s:clamp(22px,7vw,32px)}
-.cell{font-size:14px}
-figcaption,figcaption strong{font-size:13px}
-.head{padding:14px}
-}
-</style>
-</head>
-<body><main>
-<header><span>Knolo / EXIF crop lab</span><span>05 rules · 15 synthetic pixels</span></header>
-<h1>Same box, different picture</h1>
-<p>Switch between tags 6 and 7. Both crops use the same six pixels. Watch which letter comes first.</p>
-<nav class="choices" aria-label="Examples" id="modes"></nav>
-<section class="panel" aria-live="polite">
-<div class="head"><h2 id="title"></h2><div class="tags" id="tags"></div></div>
-<div class="trace">
-<figure><span class="step">01 / Preview</span><div class="pixels" id="view"></div><figcaption><strong>Selection</strong><code id="selection"></code></figcaption></figure>
-<figure><span class="step">02 / Input buffer</span><div class="pixels" id="buffer"></div><figcaption><strong>Source bounds</strong><code id="bounds"></code></figcaption></figure>
-<figure><span class="step">03 / Output</span><div class="pixels" id="result"></div><figcaption><strong>Row order</strong><code id="order"></code></figcaption></figure>
-</div>
-<div class="summary"><strong id="first"></strong><span id="equivalence"></span></div>
-<div class="story"><article><div class="label">Retrieved rule</div><div id="text"></div></article>
-<aside><div class="label">Recorded search</div><code id="query"></code><code id="receipt"></code>
-<details><summary>View verify and cite output</summary><pre id="proof"></pre></details>
-<p>This view replays a saved example. Run <b>npm run verify</b> to check the receipts against the image.</p>
-</aside></div></section>
-<footer><span>Pixel edges · left and top included · right and bottom excluded</span><span>Offline · No photo upload</span></footer>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#152e2a;font:15px/1.5 'Segoe UI',system-ui,sans-serif;--green:#116853;--line:#d6ded6;--mono:ui-monospace,Consolas,monospace}
+main,header{max-width:1176px;width:94%;margin:auto}header,nav,.row,.actions,.cap,.logo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.cap,.between{justify-content:space-between}header{padding:17px 0;border-bottom:1px solid #cbd5cb}.logo{font-size:21px;font-weight:720;letter-spacing:-.7px}.logo svg{width:30px;height:30px}
+small,.lab,code,.tag{font:12px/1.6 var(--mono);letter-spacing:.02em}.lab{color:#497167}.lab,small{font-weight:600}
+button,select,.open,input{font:inherit;color:inherit;max-width:100%;padding:7px 12px;border:1px solid #c5d2ca;border-radius:7px;background:#fff}
+button,.open,select{cursor:pointer;font-size:14px;font-weight:550}button:hover,.open:hover{border-color:#116853}button:disabled{opacity:.43;cursor:default}
+button[aria-pressed=true],.open{background:#153e35;color:white;border-color:#153e35}.open{padding:9px 14px}*:focus-visible{outline:3px solid #f4ab4d;outline-offset:3px}
+h1{font-size:clamp(29px,4.1vw,52px);letter-spacing:-.045em;line-height:1.12;margin:24px 0 8px}p{margin:5px 0;color:#506660}nav{margin:17px 0 16px;gap:6px}
+.grid{display:grid;grid-template-columns:1.04fr 1fr 1fr;gap:12px;align-items:start}.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;min-width:0}
+.cap{padding:14px 16px;font-weight:650}.tag{border-radius:5px;background:#edf2eb;padding:2px 7px;color:#3d5f52}
+.pad{padding:14px 16px}.stage{background:#122d2c;position:relative;display:grid;place-items:center;overflow:hidden;background-image:radial-gradient(#50615e 0.65px,transparent .8px);background-size:12px 12px}
+#zone{height:386px;padding:16px}#zone.drop{outline:4px solid #f5b649;outline-offset:-5px}
+#wrap{position:relative;box-shadow:0 2px 14px #0004}canvas{display:block;max-width:100%;max-height:100%}#screen{width:100%;height:100%;cursor:crosshair;touch-action:none}
+#selection{position:absolute;pointer-events:none;box-shadow:0 0 0 999px #031b204f,inset 0 0 0 2px #fff;background:linear-gradient(to right,transparent 33%,#fff5 33%,#fff5 33.4%,transparent 33.4%,transparent 66%,#fff5 66%,#fff5 66.4%,transparent 66.4%)}
+#selection:before,#selection:after{content:'';position:absolute;width:10px;height:10px;border:3px solid #ffca68}#selection:before{left:-2px;top:-2px;border-right:none;border-bottom:none}#selection:after{right:-2px;bottom:-2px;border-left:none;border-top:none}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:#eaf0e9}figure{margin:0;min-width:0}figure .stage{height:210px;border-radius:5px;padding:3px}
+figcaption{text-align:center;margin:7px 0 0;font-size:13px;color:#395249}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:14px}.controls select{width:100%;min-width:0}
+.coords{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}.coords input{width:100%;font:14px var(--mono);padding:8px 3px 8px 6px}
+#verdict{padding:17px;background:#dcf2df;color:#135d47}#verdict.fail{background:#ffebdb;color:#903518}#status{font:700 21px var(--mono)}#why{font-size:14px;line-height:1.5;margin-top:6px}
+.step{padding:12px 0;border-bottom:1px solid #e3e9e3}.step b{font-size:14px}.step span{display:block;overflow-wrap:anywhere;font:13px/1.55 var(--mono);margin-top:3px;color:#40635a}
+.step.bad span{color:#ad461b}.note{font-size:13px}.actions{margin-top:13px}.line{border-top:1px solid var(--line)}
+details{margin:14px 0 28px;padding:15px 17px;background:#fff;border:1px solid var(--line);border-radius:10px}summary{cursor:pointer;font-weight:600}pre{padding:12px;background:#edf2eb;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
+#error{background:#ffebdb;padding:10px;margin-bottom:12px;color:#8e351c}#origin{overflow-wrap:anywhere}.tiny{font-size:12px;color:#546c60}.label{display:block;font-size:12px;color:#506660}#clear{display:none}
+@media(max-width:980px){.grid{grid-template-columns:1fr 1fr}.grid>.card:last-child{grid-column:1/-1}}
+@media(max-width:680px){.grid{grid-template-columns:1fr}header{padding:12px 0}.lab{display:none}.logo{font-size:18px}.open,button{font-size:13px;padding:7px 10px}nav{display:grid;grid-template-columns:1fr 1fr}#zone{height:330px}figure .stage{height:190px}h1{margin-top:17px}.actions button{flex:1}}
+figure .stage{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+figure canvas{width:100%;height:100%;object-fit:contain}
+#coords input:invalid{border-color:#b14929}
+</style></head>
+<body><header><div class="logo"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#116853"/><path d="M10 5v17h17M5 10h17v17" stroke="white" stroke-width="2.5"/><circle cx="16" cy="16" r="2.5" fill="#ffcb6b"/></svg>CropProof <span class="lab">/ KNOLO 02</span></div>
+<div class="row"><button id="lang">中文</button><button id="open" class="open" data-t="open"></button><input hidden type="file" id="file" accept="image/jpeg,.jpg,.jpeg"></div></header>
+<main>
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<nav id="modes"><button data-t="safe"></button><button data-t="raw"></button><button data-t="short"></button><button data-t="reverse"></button></nav>
+<div id="error" role="alert" hidden></div>
+<div class="grid">
+<section class="card">
+<div class="cap"><span data-t="preview"></span><span id="dims" class="tag"></span></div>
+<div class="stage" id="zone"><div id="wrap"><canvas id="screen"></canvas><div id="selection"></div></div></div>
+<div class="pad"><div class="row between"><span id="origin" class="tiny"></span><button id="reset" data-t="reset"></button></div>
+<div class="coords" id="coords"></div><p class="tiny" data-t="drag"></p></div>
+</section>
+<section class="card">
+<div class="cap"><span data-t="compare"></span><span class="tag" id="box"></span></div>
+<div id="pair"><figure><div class="stage"><canvas id="ref"></canvas></div><figcaption data-t="expected"></figcaption></figure>
+<figure><div class="stage"><canvas id="out"></canvas></div><figcaption data-t="output"></figcaption></figure></div>
+<div class="pad controls"><label for="orientation" data-t="tag"></label><select id="orientation"></select>
+<label for="buffer" data-t="buffer"></label><select id="buffer"><option value="stored" data-t="stored"></option><option value="upright" data-t="upright"></option><option value="unknown" data-t="unknown"></option></select>
+<label for="mirror" data-t="mirror"></label><select id="mirror"><option value="off" data-t="off"></option><option value="on" data-t="on"></option><option value="unknown" data-t="unknown"></option></select></div>
+<div class="pad line"><small data-t="source"></small><div><code id="bounds"></code></div><p class="note" id="transform"></p></div>
+</section>
+<section class="card">
+<div class="cap"><span data-t="decision"></span><span class="tag" data-t="offline"></span></div>
+<div id="verdict" aria-live="polite"><div id="status"></div><div id="why"></div></div>
+<div class="pad">
+<div class="step"><b data-t="proof"></b><span id="receipt"></span></div>
+<div class="step"><b data-t="rule"></b><span id="rule"></span></div>
+<div class="step"><b data-t="coverage"></b><span id="range"></span></div>
+<div class="step"><b data-t="pixels"></b><span id="pixel"></span></div>
+<div class="actions"><button id="save" data-t="save"></button><button id="report" data-t="report"></button></div>
+<p class="tiny" data-t="privacy"></p></div>
+</section></div>
+<details><summary data-t="details"></summary><p class="note" data-t="scope"></p><pre id="trace"></pre></details>
 </main>
 <script>
+'use strict';
 // A rectangle always describes pixel edges, in left/top/right/bottom order.
 function frame(width, height, orientation) {
   if (![width, height].every(n => Number.isSafeInteger(n) && n > 0))
@@ -97,7 +80,7 @@ function frame(width, height, orientation) {
   return orientation >= 5 ? [height, width] : [width, height];
 }
 
-function locate({width, height, orientation, crop, pixels = 'stored', mirrored = false}) {
+function locate({width, height, orientation, crop, pixels, mirrored}) {
   const [w, h] = frame(width, height, orientation);
   if (typeof mirrored !== 'boolean' || !['stored', 'upright'].includes(pixels))
     throw new TypeError('Specify a boolean mirror and a stored or upright buffer');
@@ -125,67 +108,385 @@ function locate({width, height, orientation, crop, pixels = 'stored', mirrored =
   return {display: [w, h], bounds, orientAfterCrop: tag, mirrorAfterOrientation: mirrored};
 }
 
+const cases = [
+  {name:'Quarter turn', proofs:['tag6','edges'], note:'rotation',
+   input:{width:5,height:3,orientation:6,crop:[0,1,2,4],pixels:'stored',mirrored:false}, expected:[1,1,4,3]},
+  {name:'Same dimensions, opposite diagonal', proofs:['tag7','edges'], note:'diagonal',
+   input:{width:5,height:3,orientation:7,crop:[0,1,2,4],pixels:'stored',mirrored:false}, expected:[1,1,4,3]},
+  {name:'Selfie overlay', proofs:['tag6','edges','mirror'], note:'mirror',
+   input:{width:5,height:3,orientation:6,mirrored:true,crop:[0,1,2,4],pixels:'stored'}, expected:[1,0,4,2]},
+  {name:'Already rotated', proofs:['tag6','edges','decoder'], note:'decoder',
+   input:{width:5,height:3,orientation:6,pixels:'upright',crop:[0,1,2,4],mirrored:false}, expected:[0,1,2,4]},
+  {name:'Last pixel', proofs:['tag8','edges'], note:'edges',
+   input:{width:5,height:3,orientation:8,crop:[2,4,3,5],pixels:'stored',mirrored:false}, expected:[0,2,1,3]}
+];
 
-const data=[{"note":"rotation","query":"clockwise portrait","result":{"display":[3,5],"bounds":[1,1,4,3],"orientAfterCrop":6,"mirrorAfterOrientation":false},"input":{"width":5,"height":3,"orientation":6,"crop":[0,1,2,4]},"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_62ab52f11bdf41388da53110","byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-d23e6baba44c96555432dee73babfbf533d9f168e7f050ab705e8552e2958d07","pack":{"byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6"}},"rule":["# Clockwise portrait","For EXIF 6, display a stored W by H grid by turning it clockwise. The preview is H across and W down. A preview box [l,t,r,b) selects stored columns [t,b) and rows [H-r,H-l). A preview box with right edge 2 in a 5 by 3 source therefore starts on stored row 1. Use this only for stored pixels. Turn the selected patch clockwise to reproduce the preview.","For EXIF 8 the turn is counterclockwise. Select columns [W-b,W-t) and rows [l,r). Check the lower right pixel of the preview as a quick orientation test."]},{"note":"diagonal","query":"diagonal reflection","result":{"display":[3,5],"bounds":[1,1,4,3],"orientAfterCrop":7,"mirrorAfterOrientation":false},"input":{"width":5,"height":3,"orientation":7,"crop":[0,1,2,4]},"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_bbc375b22a2849abae2abb53","byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-6be96e2b528cfdde28874b243e012430646558341afa45a2402bef9b54ced286","pack":{"byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6"}},"rule":["# Diagonal reflection","Tags 5 and 7 both exchange the dimensions. Tag 5 reflects across the main diagonal, taking [l,t,r,b) to stored [t,l,b,r). Tag 7 reflects across the opposite diagonal, taking it to [W-b,H-r,W-t,H-l). Apply the same tag to the extracted pixels to obtain the visible order.","Compare tags 6 and 7 on a 5 by 3 grid with preview box [0,1,2,4). Both select [1,1,4,3) in storage. The rows in their displayed patches run in opposite orders. Comparing just the bounds would miss that error."]},{"note":"mirror","query":"selfie overlay","result":{"display":[3,5],"bounds":[1,0,4,2],"orientAfterCrop":6,"mirrorAfterOrientation":true},"input":{"width":5,"height":3,"orientation":6,"mirrored":true,"crop":[0,1,2,4]},"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_b6ff0abe05284fc79b83ead4","byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-e41cbf4ad02bb6935b33c295e30940fd4b7b8565526d8d4dc1e50de888d7c957","pack":{"byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6"}},"rule":["# Selfie overlay","An extra horizontal reflection in a camera widget is independent of the file tag. Confirm whether the UI reflects the displayed image before accepting overlay coordinates. For a reflected preview of width D, replace [l,r) by [D-r,D-l) before undoing EXIF. Use the displayed width, which is the stored height for tags 5 to 8.","To reproduce what the user saw, reflect the final upright patch once more. To export an unmirrored photo of the same region, omit that final step. No camera model can settle this question for an arbitrary widget."]},{"note":"decoder","query":"normalized decoder","result":{"display":[3,5],"bounds":[0,1,2,4],"orientAfterCrop":1,"mirrorAfterOrientation":false},"input":{"width":5,"height":3,"orientation":6,"pixels":"upright","crop":[0,1,2,4]},"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_6145ae201beb44899434033b","byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-7dd1f0b46ead908bd6cf829db4f3e8f58a992d22aa11b25dc590e6a33d2d9fa8","pack":{"byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6"}},"rule":["# Normalized decoder","Ask which buffer the cropper receives. If the decoder already applied the orientation, crop that upright grid directly after undoing any preview-only reflection. Use tag 1 for the cropped result. Applying the original tag twice can move the subject or put the box outside the grid.","If you have stored pixels instead, tag 1 leaves the box alone, 2 reverses horizontal edges about width W, 4 reverses vertical edges about height H and 3 does both. Tags 5 through 8 exchange the dimensions. Even on square images, dimensions alone cannot tell you which buffer you have."]},{"note":"edges","query":"exclusive boundary","result":{"display":[3,5],"bounds":[0,2,1,3],"orientAfterCrop":8,"mirrorAfterOrientation":false},"input":{"width":5,"height":3,"orientation":8,"crop":[2,4,3,5]},"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_6b22040e7a1447e5a8ef330d","byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-a6464e6db877eba236ed27db32b36a5bf7be5f2aca766ba9147951c177d770aa","pack":{"byteSha256":"5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889","stateRoot":"sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6"}},"rule":["# Exclusive boundary","Use zero-based edge coordinates from the top left, with x increasing right and y down. The box [l,t,r,b) includes the left and top edges and excludes right and bottom. The last pixel in a 3 by 5 display occupies [2,4,3,5). A right edge of 3 is legal, but 3 is outside the valid column indices.","Reject empty, inverted, fractional and out-of-frame boxes. Map scaled previews to native edges before calling this helper. A pixel index x reflects to D-1-x. A vertical edge at x reflects to D-x. Mixing these conventions shifts the crop by one pixel."]}];
-const byId = id => document.getElementById(id);
-const write = (id,s) => byId(id).textContent=s;
-const raw=['ABCDE','FGHIJ','KLMNO'].map(row=>[...row]);
-const horizontal=a=>a.map(r=>[...r].reverse());
-const rotate=a=>a[0].map((_,i)=>a.map(r=>r[i]).reverse());
-function orient(a,o){
-  if([2,4,5,7].includes(o)) a=horizontal(a);
-  for(let k=[0,0,0,2,2,3,1,1,3][o]; k>0; k--) a=rotate(a);
-  return a;
+
+
+const keys = ['','cropone','croptwo','cropthree','cropfour','cropfive','cropsix','cropseven','cropeight'];
+const sources = ['', 'decoder','decoder','decoder','decoder','diagonal','rotation','diagonal','rotation'];
+const requests = [
+  ...keys.slice(1).map((query,i)=>({id:'tag'+(i+1), note:sources[i+1],query})),
+  {id:'decoder',note:'decoder',query:'normalized decoder'},
+  {id:'edges',note:'edges',query:'exclusive boundary'},
+  {id:'mirror',note:'mirror',query:'selfie overlay'},
+  ...[6,7,8].map(t=>({id:'raw'+t,note:'rotation',query:'EXIF '+t})),
+  {id:'short7',note:'diagonal',query:keys[7]}
+];
+
+// Select independently from the structured input, never from the answer.
+function required(input) {
+  locate(input);
+  return ['tag'+input.orientation, 'edges', ...(input.mirrored?['mirror']:[]),
+    ...(input.pixels==='upright'?['decoder']:[])];
 }
-const section=(a,[l,t,r,b])=>a.slice(t,b).map(row=>row.slice(l,r));
-function grid(id,rows,selected,first){
-  const el=byId(id);
-  el.style.gridTemplateColumns='repeat('+rows[0].length+',var(--s))';
-  el.replaceChildren();
-  for(const v of rows.flat()){
-    const c=document.createElement('span');
-    c.textContent=v;
-    c.className='cell'+(v===first?' origin':selected.includes(v)?' picked':'');
-    el.append(c);
+
+// Precondition: verify the bundle with the CLI against a trusted image first.
+// expected is from a trusted replay, never from the offered receipt.
+function relevance(expected,r) {
+  const [item] = r.returned;
+  if (r.returned.length!==1 || r.hitCount!==1 || r.match!=='all' ||
+      r.query!==expected.query || item.objectId!==expected.objectId ||
+      r.stateRoot!==expected.verify.stateRoot || r.byteSha256!==expected.verify.byteSha256)
+    return 'WRONG_RULE';
+  if (item.start!==0 || item.end!==expected.bytes) return 'INCOMPLETE';
+  return 'PASS';
+}
+
+// Independent array oracle. The caller supplies a small, rectangular stored grid.
+function replayGrid(raw,input,plan=locate(input)) {
+  const flip=a=>a.map(r=>r.slice().reverse());
+  function orient(a,t) {
+    if ([2,4,5,7].includes(t)) a=flip(a);
+    for(let n=[0,0,0,2,2,3,1,1,3][t];n>0;n--)
+      a=a[0].map((_,x)=>a.map(r=>r[x]).reverse());
+    return a;
   }
+  const cut=(a,[l,t,r,b])=>a.slice(t,b).map(row=>row.slice(l,r));
+  const upright=orient(raw,input.orientation);
+  const preview=input.mirrored?flip(upright):upright;
+  const buffer=input.pixels==='stored'?raw:upright;
+  const patch=orient(cut(buffer,plan.bounds),plan.orientAfterCrop);
+  const actual=plan.mirrorAfterOrientation?flip(patch):patch;
+  const expected=cut(preview,input.crop);
+  return {expected,actual,ok:JSON.stringify(actual)===JSON.stringify(expected)};
 }
-const labels=['6 · Quarter turn','7 · Reflection','6 · Selfie','6 · Decoded','8 · Edge'];
-function render(i){
-  const {input,query,rule,note,verify,cite}=data[i];
-  const {orientation,crop,mirrored=false,pixels='stored'}=input;
-  const map=locate(input);
-  const upright=orient(raw,orientation);
-  const preview=mirrored?horizontal(upright):upright;
-  const buffer=pixels==='stored'?raw:upright;
-  const patch=orient(section(buffer,map.bounds),map.orientAfterCrop);
-  const out=map.mirrorAfterOrientation?horizontal(patch):patch;
-  if(JSON.stringify(out)!==JSON.stringify(section(preview,crop))) throw Error('Pixel order mismatch');
-  const first=out[0][0];
-  grid('view',preview,out.flat(),first);
-  grid('buffer',buffer,out.flat(),first);
-  grid('result',out,out.flat(),first);
-  write('selection','['+crop.join(', ')+')');
-  write('bounds','['+map.bounds.join(', ')+')');
-  write('order',out.map(row=>row.join('')).join(' / '));
-  write('title',rule[0].replace(/^# /,''));
-  write('first',first+' is the first output pixel.');
-  write('equivalence','The patch matches the preview selection in every row.');
-  write('query','“'+query+'” → '+note+'.md');
-  write('receipt',verify.receiptId);
-  write('proof',JSON.stringify({verify,cite},null,2));
-  byId('text').replaceChildren(...rule.slice(1).map(line=>{
-    const p=document.createElement('p');p.textContent=line;return p;
-  }));
-  byId('tags').replaceChildren(...['EXIF '+orientation, pixels+' buffer',mirrored?'mirrored UI':'normal UI'].map(label=>{
-    const s=document.createElement('span');s.className='meta';s.textContent=label;return s;
-  }));
-  Array.from(byId('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+
+// Read only JPEG frame size and the primary TIFF orientation tag.
+// Strip APP1 from a private copy before asking a browser to decode stored pixels.
+function inspectJPEG(buffer) {
+  const bytes=new Uint8Array(buffer);
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  const bad=()=>{throw new Error('INVALID_JPEG')};
+  if(bytes.length<4 || bytes[0]!==255 || bytes[1]!==216) bad();
+  if(bytes.length>32*1024*1024) throw new Error('SIZE_LIMIT');
+  let pos=2, width, height, orientation=null, start=0;
+  const parts=[];
+  while(pos+1<bytes.length) {
+    const marker=pos;
+    if(bytes[pos++]!==255)bad();
+    while(bytes[pos]===255)pos++;
+    const kind=bytes[pos++];
+    if(pos+2>bytes.length || kind===217)bad();
+    const length=view.getUint16(pos);
+    const base=pos+2,end=pos+length;
+    if(length<2 || end>bytes.length)bad();
+    if(kind===218){
+      if(!width || !height || end>=bytes.length)bad();
+      parts.push(bytes.subarray(start));
+      return {width,height,orientation,parts};
+    }
+    if([192,193,194].includes(kind)){
+      if(length<8 || width) bad();
+      height=view.getUint16(base+1);
+      width=view.getUint16(base+3);
+      if(!width || !height)bad();
+      if(width*height>16000000 || Math.max(width,height)>8192)throw new Error('SIZE_LIMIT');
+    }
+    if(kind===225) {
+      parts.push(bytes.subarray(start,marker));
+      start=end;
+      if(length>=8 && String.fromCharCode(...bytes.subarray(base,base+6))==='Exif\0\0') {
+        const t=base+6;
+        if(t+8>end)bad();
+        const order=view.getUint16(t);
+        if(order!==0x4949 && order!==0x4d4d)bad();
+        const little=order===0x4949;
+        const u16=i=>view.getUint16(i,little),u32=i=>view.getUint32(i,little);
+        if(u16(t+2)!==42)bad();
+        const offset=u32(t+4),ifd=t+offset;
+        if(offset<8 || ifd+2>end)bad();
+        const count=u16(ifd);
+        if(ifd+2+12*count+4>end)bad();
+        for(let i=0;i<count;i++){
+          const p=ifd+2+12*i;
+          if(u16(p)!==0x112)continue;
+          const value=u16(p+8);
+          if(u16(p+2)!==3 || u32(p+4)!==1 || value<1 || value>8 ||
+            (orientation!==null && orientation!==value))throw new Error('AMBIGUOUS_TAG');
+          orientation=value;
+        }
+      }
+    }
+    pos=end;
+  }
+  bad();
 }
-labels.forEach((title,i)=>{
-  const button=document.createElement('button');
-  button.textContent=title;
-  button.onclick=()=>render(i);
-  byId('modes').append(button);
+
+const records=[{"id":"tag1","note":"decoder","query":"cropone","objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","bytes":785,"range":{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785},"terms":["cropone"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_7cac77c4261e4828b2c1ee57","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-cd145542b931c8eaba985701d429428870f7a8caf7aa9ed0a7b0d8bf05d640e1","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785}],"hitCount":1,"match":"all","query":"cropone","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag2","note":"decoder","query":"croptwo","objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","bytes":785,"range":{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785},"terms":["croptwo"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_90a3588249754921ae72e7c6","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-5b5e5004bc17437ff1a83f0a0bd1c2852e1074242060a9bd2c87029dff7f83ca","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785}],"hitCount":1,"match":"all","query":"croptwo","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag3","note":"decoder","query":"cropthree","objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","bytes":785,"range":{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785},"terms":["cropthree"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_5c22fa81f47e4e9a95c724c9","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-44225f5ef4eef1da53704c1c50ee06bd7c4d02d13bd0e1d12090aac0fd954bd3","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785}],"hitCount":1,"match":"all","query":"cropthree","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag4","note":"decoder","query":"cropfour","objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","bytes":785,"range":{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785},"terms":["cropfour"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_d92f037aa82c4770907ad4a6","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-14de8cd26a14421f7ce5e82131d3171ae2607bbf7d457bb287ca30a3352d176d","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785}],"hitCount":1,"match":"all","query":"cropfour","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag5","note":"diagonal","query":"cropfive","objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","bytes":596,"range":{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":596},"terms":["cropfive"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_f58aa552c0ea4eb593f96ad5","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-0afbeeb1e5951d9d868cef9df83e7015b6e4c9dcbe906777b3859f3be5a02a00","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":596}],"hitCount":1,"match":"all","query":"cropfive","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag6","note":"rotation","query":"cropsix","objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","bytes":663,"range":{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663},"terms":["cropsix"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_e774e9f5e178403886ff2749","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-496fec11dd1ad07c51738930ffcfff5c8853ff0cb26128ebe80856a9ec99f2d1","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663}],"hitCount":1,"match":"all","query":"cropsix","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag7","note":"diagonal","query":"cropseven","objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","bytes":596,"range":{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":596},"terms":["cropseven"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_e3302f88923140d3a9bf3e2e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-1372d133d0e13186ac165cafab12413bf2d5a1eb8b2fb82637ec70a648f75307","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":596}],"hitCount":1,"match":"all","query":"cropseven","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"tag8","note":"rotation","query":"cropeight","objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","bytes":663,"range":{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663},"terms":["cropeight"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_baa9287d93cc498e84c6a159","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-1997e02bcb506a2d068f459d526d97e5b79eefa5962972ab1259e275a2b83f18","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663}],"hitCount":1,"match":"all","query":"cropeight","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"decoder","note":"decoder","query":"normalized decoder","objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","bytes":785,"range":{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785},"terms":["normalized","decoder"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_83cc3d68207f4715ae03bfde","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-019e0c3e61cef45c8c3c5f535cb1578dd1a9b8bc7fd98c05d958143c6941ec95","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-1f2cd7c5a8d363eb341673d7559fd834d98574a3e795795924d28821b4dab4ff","start":0,"end":785}],"hitCount":1,"match":"all","query":"normalized decoder","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"edges","note":"edges","query":"exclusive boundary","objectId":"sha256-7d3aa49735c4507dcf4ec1b601daddad18d5ae87c7f608055ade12779d9705be","bytes":610,"range":{"objectId":"sha256-7d3aa49735c4507dcf4ec1b601daddad18d5ae87c7f608055ade12779d9705be","start":0,"end":610},"terms":["exclusive","boundary"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_f4136a55b6434e19b7023964","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-3a6b0220b9d9595e1ebc7b991e3f8d82e41fddcd9a9995873c51d966514ab0bb","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-7d3aa49735c4507dcf4ec1b601daddad18d5ae87c7f608055ade12779d9705be","start":0,"end":610}],"hitCount":1,"match":"all","query":"exclusive boundary","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"mirror","note":"mirror","query":"selfie overlay","objectId":"sha256-673b25d245b6eb83ade0e9bcc9269b3407fafbd9e415227d6f60049f8a4d89f2","bytes":600,"range":{"objectId":"sha256-673b25d245b6eb83ade0e9bcc9269b3407fafbd9e415227d6f60049f8a4d89f2","start":0,"end":600},"terms":["selfie","overlay"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_4fe35c07c5bb43c7923f1b7e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-3b30f96a89b739a3533e35678c2c8ba16a6b181adf59e57acadcdce65a977529","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-673b25d245b6eb83ade0e9bcc9269b3407fafbd9e415227d6f60049f8a4d89f2","start":0,"end":600}],"hitCount":1,"match":"all","query":"selfie overlay","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"raw6","note":"rotation","query":"EXIF 6","objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","bytes":663,"range":{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663},"terms":["exif"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_5d85c352beec41699a74270c","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-0660755a85c282fcbc4e0d2e55732111d199d098cb9945eea3230c4165b87af8","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663}],"hitCount":1,"match":"all","query":"EXIF 6","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"raw7","note":"rotation","query":"EXIF 7","objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","bytes":663,"range":{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663},"terms":["exif"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_0ec2839d5da8463f9bfd8847","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-5ecaba5fb91b87e728ad8c0ba8f92965752d017826614dacad8b1f672511ce75","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663}],"hitCount":1,"match":"all","query":"EXIF 7","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"raw8","note":"rotation","query":"EXIF 8","objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","bytes":663,"range":{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663},"terms":["exif"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_dd6c32c819be4f3c8283d2fb","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-dad34a08c3e24dd8b24269f17dd5309893547ed0257f6ac1a7c39322b670d2b1","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-6ce09967dbe4bff66d04d215ff04d4f8c4f6d2b39add3c0671340fb38eb3995d","start":0,"end":663}],"hitCount":1,"match":"all","query":"EXIF 8","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}},{"id":"short7","note":"diagonal","query":"cropseven","objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","bytes":596,"range":{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":96},"terms":["cropseven"],"verify":{"ok":true,"version":"knolo-receipt-bundle-v1","type":"openclaw-knolo-query-v1","receiptId":"qr_ec1cdca0ff7e4b71ad5aadca","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","principal":"box:reader","redactedCaller":true,"integrity":"record-and-replay","decision":"allow"},"cite":{"version":"knolo-verified-answer-v1","bundleSha256":"sha256-c63b91e594a4bcbba9ae4ed3b44fb50453afa8f605f569fbb9d02dec782f5903","pack":{"byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e"}},"receipt":{"returned":[{"objectId":"sha256-cc1cf4f2902f26026f007e710f26f03c1693e46953edb5c91166038a330d3d55","start":0,"end":96}],"hitCount":1,"match":"all","query":"cropseven","stateRoot":"sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e","byteSha256":"59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb"}}];
+const el=id=>document.getElementById(id);
+const dict={
+ open:['+ Open JPEG','＋ 打开 JPEG'],title:['Same box, different picture.','同一块裁剪框，不同的画面。'],
+ intro:['Try the three failure cases for EXIF 7, or drop a JPEG onto the preview. The image stays on your device.','试试方向 7 的三种失败场景，或将 JPEG 拖入预览区。照片仅在本机处理。'],
+ safe:['01  Correct rule','01  正确规则'],raw:['02  Search “EXIF 7”','02  搜索 EXIF 7'],short:['03  Clip to 96 bytes','03  截断至 96 字节'],reverse:['04  Reverse rows','04  颠倒行序'],
+ preview:['Preview','预览与选区'],reset:['Reset','重置'],drag:['Drag a new box or edit left, top, right, bottom. Right and bottom are excluded.','拖动新选区或依次输入左、上、右、下边界。右、下边界不包含在选区内。'],
+ compare:['Crop comparison','裁剪对照'],expected:['Preview crop','预览中的选区'],output:['Proposed crop','待检查的结果'],
+ tag:['Orientation','方向标签'],buffer:['Input buffer','输入像素'],stored:['As stored','文件原始像素'],upright:['Already oriented','已校正方向'],unknown:['Unknown','未知'],mirror:['Preview mirror','预览镜像'],off:['Off','关'],on:['Horizontal','水平镜像'],
+ source:['INPUT BOUNDS','输入区域坐标'],decision:['Decision','检查结果'],offline:['OFFLINE','离线'],proof:['1 / Recorded receipt','1 / 已记录的回执'],rule:['2 / Rule for this input','2 / 适用规则'],coverage:['3 / Returned bytes','3 / 规则字节覆盖'],pixels:['4 / Pixel comparison','4 / 逐像素比较'],
+ save:['Save PNG','保存 PNG'],report:['JSON report','导出报告'],privacy:['Local only. JSON omits the filename, location and image data.','离线运行。报告不含文件名、定位信息或图像数据。'],
+ details:['Inspect the plan and recorded evidence','查看转换方案与已记录证据'],scope:['This page replays saved CLI checks for the rules. Your image is compared locally. The receipts do not certify your photo. To verify the pack independently, run npm run verify.','页面回放已保存的规则回执，图像比较在本机实时执行。回执不为个人照片背书。可运行 npm run verify 独立复核知识包。'],
+ PASS:['The rule matches and every output pixel agrees with the preview.','规则适用，输出的每个像素都与预览选区一致。'],
+ WRONG_RULE:['The search kept only “exif”. Its receipt is valid, but the note covers tags 6 and 8. Tag 7 needs the opposite diagonal.','检索只保留了 exif。回执有效，但命中的是方向 6 和 8 的旋转说明，方向 7 需要对角反射。'],
+ INCOMPLETE:['The right note arrived without the complete transform. Do not infer the missing rule.','找对了笔记，但返回内容没有覆盖完整变换规则。停止推断。'],
+ WRONG_ORDER:['The bounds match, but reversing the rows changed the pixels.','裁剪框相同，但倒序使像素发生了变化。'],
+ AMBIGUOUS:['The planned row reversal is wrong even though these pixels look identical.','当前区域的像素碰巧相同，仍拒绝多余的行反转。'],
+ NEED_CONTEXT:['Select the file orientation, decoder state and preview mirror before exporting.','请先确认方向、解码器状态和预览镜像，再导出。'],
+ INVALID_INPUT:['Enter a non-empty box inside the preview using integer pixel edges.','请在预览范围内输入整数边界，并确保选区不为空。'],
+ ERROR:['Cannot decode that file. Use a valid JPEG with unambiguous EXIF, at most 32 MiB, 16 MP and 8192 px per side. The previous image is unchanged.','无法读取。请使用方向无冲突的有效 JPEG，最大 32 MiB、1600 万像素、单边 8192 像素。保留原图。'],
+ example:['Illustration','示例插画'],noTag:['No tag','无方向标签'],override:['Manual','手动指定'],sim:['Simulation','模拟'],rotate:['After cropping','裁剪后'],same:['identical pixels','个像素一致'],diff:['different pixels','个像素不同'],see:['Verified on record','记录已验证'],
+ need:['expected','应为'],wait:['Reading JPEG…','正在读取…']
+};
+const labels=[['Unknown','Normal','Flip horizontal','Rotate 180°','Flip vertical','Transpose','Rotate 90° CW','Transverse','Rotate 90° CCW'],['未知','原向','水平翻转','旋转 180°','垂直翻转','主对角反射','顺时针 90°','副对角反射','逆时针 90°']];
+let lang=navigator.language.startsWith('zh')?1:0;
+const t=k=>dict[k][lang], write=(id,v)=>{el(id).textContent=v};
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const ctx=c=>c.getContext('2d',{willReadFrequently:true});
+function resize(c,w,h){c.width=w;c.height=h;return c}
+function draw(c,src,tag,mirror=false,reverse=false,rect=[0,0,src.width,src.height]){
+  const [l,u,r,b]=rect,w=r-l,h=b-u;
+  const [W,H]=frame(w,h,tag);
+  const g=ctx(resize(c,W,H));
+  if(mirror){g.translate(W,0);g.scale(-1,1)}
+  if(reverse){g.translate(0,H);g.scale(1,-1)}
+  g.transform(...[null,[1,0,0,1,0,0],[-1,0,0,1,w,0],[-1,0,0,-1,w,h],[1,0,0,-1,0,h],
+    [0,1,1,0,0,0],[0,1,-1,0,h,0],[0,-1,-1,0,h,w],[0,-1,1,0,0,w]][tag]);
+  g.imageSmoothingEnabled=false;
+  g.drawImage(src,l,u,w,h,0,0,w,h);
+  return c;
+}
+// A deterministic illustration with asymmetric features and no external assets.
+function landscape(){
+  const c=canvas(480,800), g=ctx(c);
+  function poly(color,points){
+    g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fillStyle=color;g.fill();
+  }
+  function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+  const sky=g.createLinearGradient(0,0,0,500);
+  sky.addColorStop(0,'#98cacc');sky.addColorStop(.64,'#fce2aa');sky.addColorStop(1,'#f9ac77');rect(sky,0,0,480,800);
+  g.beginPath();g.arc(135,235,58,0,Math.PI*2);g.fillStyle='#ff784d';g.fill();
+  for(const [x,y,s] of [[250,169,12],[283,185,7],[235,195,9],[180,95,7]])
+    poly('#215054',[[x-s,y-4],[x,y],[x+s,y-5],[x,y+4]]);
+  poly('#78a6a5',[[0,330],[60,271],[151,342],[285,212],[365,303],[480,235],[480,550],[0,550]]);
+  poly('#f4f2da',[[207,287],[285,212],[339,273],[289,254],[271,280],[261,258]]);
+  poly('#416f78',[[0,279],[78,338],[180,408],[359,281],[480,342],[480,540],[0,540]]);
+  poly('#214e53',[[0,365],[68,411],[135,435],[286,354],[480,384],[480,535],[0,535]]);
+  rect('#51a59c',0,473,480,327);
+  let seed=764;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(let i=0;i<155;i++)rect(i%3?'#79c2b5':'#317d7a',rnd()*480,480+rnd()*306,8+rnd()*69,1+rnd()*2);
+  for(let i=0;i<26;i++)rect('#f3c88e',98+rnd()*56,481+i*5,5+rnd()*33,2);
+  function pine(x,y,h,color){
+    rect(color,x-2,y-h,4,h);
+    for(let i=0;i<4;i++){const a=h*(.12+.025*i),v=y-h+i*h*.17;poly(color,[[x,v],[x-a,v+h*.36],[x+a,v+h*.36]])}
+  }
+  poly('#123c3d',[[0,405],[100,451],[194,458],[320,477],[0,485]]);
+  for(let i=0;i<33;i++){const x=rnd()*251;pine(x,460+x*.07,35+(250-x)*rnd()*.51,'#123c3d')}
+  rect('#ffbe76',173,414,71,50);
+  poly('#c36342',[[173,414],[204,379],[238,416],[238,465],[173,464]]);
+  poly('#ff7740',[[158,418],[200,368],[244,371],[279,418],[234,417],[201,383],[169,418]]);
+  rect('#422c2b',192,431,14,33);rect('#ffec99',214,427,12,13);
+  poly('#102f37',[[0,615],[155,668],[480,552],[480,800],[0,800]]);
+  for(let i=0;i<32;i++){const x=rnd()*490;pine(x,686-x*.17,60+rnd()*105+(x>320?120:0),'#102f37')}
+  return draw(canvas(1,1),c,7);
+}
+const sourceImage=landscape(), screen=el('screen'), ref=el('ref'), out=el('out');
+let raw=sourceImage, nativeTag=7, mode=0, crop=[0,160,320,640], report, anchor, requestId=0;
+const controls=['orientation','buffer','mirror'];
+const buttons=Array.from(el('modes').children);
+const coords=Array.from({length:4},(_,i)=>{
+  const field=document.createElement('input');field.type='number';field.min='0';field.step='1';
+  field.onchange=()=>{crop=coords.map(f=>f.valueAsNumber);render()};
+  el('coords').append(field);return field;
 });
-render(0);
+function layout(){
+  const z=el('zone'),ratio=Math.min((z.clientWidth-32)/screen.width,(z.clientHeight-32)/screen.height);
+  Object.assign(el('wrap').style,{width:ratio*screen.width+'px',height:ratio*screen.height+'px'});
+}
+function showCrop(){
+  const [x,y,r,b]=crop, w=screen.width,h=screen.height;
+  Object.assign(el('selection').style,{left:100*x/w+'%',top:100*y/h+'%',width:100*(r-x)/w+'%',height:100*(b-y)/h+'%'});
+  coords.forEach((c,i)=>{c.value=Number.isFinite(crop[i])?crop[i]:'';c.max=i%2?h:w});
+}
+function differences(a,b){
+  const w=a.width,h=a.height;
+  let errors=0;
+  for(let y=0;y<h;y+=64){
+    const get=c=>new Uint32Array(ctx(c).getImageData(0,y,w,Math.min(h-y,64)).data.buffer);
+    const x=get(a),z=get(b);
+    for(let i=0;i<x.length;i++)if(x[i]!==z[i])errors++;
+  }
+  return errors;
+}
+const record=id=>records.find(r=>r.id===id);
+function render(){
+  const tag=Number(el('orientation').value), state=el('mirror').value;
+  const input={width:raw.width,height:raw.height,orientation:tag,crop,pixels:el('buffer').value,mirrored:state==='on'};
+  const screenTag=tag||1;
+  draw(screen,raw,screenTag,input.mirrored);layout();
+  const original=nativeTag?'EXIF '+nativeTag:t('noTag');
+  write('origin',(raw===sourceImage?t('example'):'JPEG')+' · '+original+(tag && tag!==nativeTag?' · '+t(mode?'sim':'override'):''));
+  write('dims',screen.width+' × '+screen.height);
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',mode===i));
+  const setStatus=status=>{
+    write('status',status);write('why',t(status));
+    el('verdict').classList.toggle('fail',status!=='PASS');
+    el('save').disabled=status!=='PASS';
+  };
+  el('selection').hidden=true;
+  for(const id of ['receipt','rule','range','pixel','box','bounds','transform']){
+    write(id,'—');el(id).parentElement.classList.remove('bad');
+  }
+  resize(out,1,1);resize(ref,1,1);
+  const waitFor=(!tag||state==='unknown'||input.pixels==='unknown');
+  let plan;
+  if(!waitFor){try{plan=locate(input)}catch{}}
+  if(!plan){
+    setStatus(waitFor?'NEED_CONTEXT':'INVALID_INPUT');write('trace',el('why').textContent);
+    el('report').disabled=true;
+    if(waitFor)showCrop();
+    return;
+  }
+  el('selection').hidden=false;showCrop();
+  const [l,u,r,b]=crop;
+  write('box',(r-l)+' × '+(b-u));
+  write('bounds','['+plan.bounds.join(', ')+')');
+  write('transform',t('rotate')+' · '+labels[lang][plan.orientAfterCrop]+(input.mirrored?' + '+t('on'):''));
+  const ids=required(input);
+  const correct=record(ids[0]);
+  const offered=mode===1?record('raw7'):mode===2?record('short7'):correct;
+  const rows=[offered,...ids.slice(1).map(record)];
+  const statuses=rows.map((row,i)=>relevance(record(ids[i]),row.receipt));
+  const rule= statuses.find(s=>s!=='PASS')||'PASS';
+  draw(ref,screen,1,false,false,crop);
+  const buf=input.pixels==='stored'?raw:input.mirrored?draw(canvas(1,1),raw,tag):screen;
+  draw(out,buf,plan.orientAfterCrop,plan.mirrorAfterOrientation,mode===3,plan.bounds);
+  if(buf!==screen&&buf!==raw)resize(buf,1,1);
+  const wrong=differences(ref,out);
+  const status=rule!=='PASS'?rule:wrong?'WRONG_ORDER':mode===3?'AMBIGUOUS':'PASS';
+  setStatus(status);
+  write('receipt',t('see')+' · '+offered.query+' → '+offered.terms.join(' '));
+  write('rule',offered.note+'.md · '+t('need')+' '+correct.query);
+  write('range',offered.range.end+' / '+offered.bytes+' B');
+  write('pixel',(wrong||ref.width*ref.height).toLocaleString()+' '+t(wrong?'diff':'same'));
+  for(const [id,bad] of [['rule',rule==='WRONG_RULE'],['range',rule==='INCOMPLETE'],['pixel',wrong>0||mode===3]])
+    el(id).parentElement.classList.toggle('bad',bad);
+  report={status,source:raw===sourceImage?'illustration':'jpeg',fileTag:nativeTag,override:tag!==nativeTag,
+    injectedFault:['none','raw query','limited excerpt','reverse rows'][mode],input,plan,
+    comparedPixels:ref.width*ref.height,differentPixels:wrong,recordedRules:rows.map((row,i)=>({
+      expected:ids[i],id:row.id,query:row.query,terms:row.terms,source:row.note,bytes:row.bytes,
+      range:row.range,decision:statuses[i],verify:row.verify,cite:row.cite}))};
+  el('report').disabled=false;write('trace',JSON.stringify(report,null,2));
+}
+function fitCrop(){
+  const [w,h]=frame(raw.width,raw.height,Number(el('orientation').value)||1);
+  crop=raw===sourceImage && w===480?[0,160,320,640]:[0,0,w,h];
+}
+let beforeFault;
+function setMode(i){
+  if(i && !mode) beforeFault={crop:crop.slice(),values:controls.map(id=>el(id).value)};
+  if(!i && mode && beforeFault){
+    controls.forEach((id,j)=>el(id).value=beforeFault.values[j]);
+    crop=beforeFault.crop;
+    beforeFault=null;
+  }
+  mode=i;
+  if(i){el('orientation').value='7';el('buffer').value='stored';el('mirror').value='off';fitCrop()}
+  render();
+}
+function translate(){
+  document.documentElement.lang=lang?'zh-CN':'en';write('lang',lang?'EN':'中文');
+  document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
+  const tag=el('orientation').value||'7';
+  el('orientation').replaceChildren(...labels[lang].map((s,i)=>new Option(i?i+' · '+s:s,String(i))));
+  el('orientation').value=tag;
+  coords.forEach((c,i)=>c.setAttribute('aria-label',(lang?['左','上','右','下']:['left','top','right','bottom'])[i]));
+  render();
+}
+buttons.forEach((b,i)=>b.onclick=()=>setMode(i));
+el('lang').onclick=()=>{lang=1-lang;translate()};
+controls.forEach(id=>el(id).onchange=()=>{
+  const selected=el(id).value;
+  if(mode && beforeFault){
+    controls.forEach((k,j)=>el(k).value=beforeFault.values[j]);
+    crop=beforeFault.crop;
+    beforeFault=null;
+  }
+  el(id).value=selected;
+  if(id==='orientation')fitCrop();
+  setMode(0);
+});
+function point(e){
+  const r=screen.getBoundingClientRect();
+  return [Math.min(screen.width-1,Math.max(0,Math.floor((e.clientX-r.left)*screen.width/r.width))),
+    Math.min(screen.height-1,Math.max(0,Math.floor((e.clientY-r.top)*screen.height/r.height)))];
+}
+screen.onpointerdown=e=>{
+  if(!e.isPrimary||el('status').textContent==='NEED_CONTEXT')return;
+  screen.setPointerCapture(e.pointerId);anchor=point(e);
+};
+screen.onpointermove=e=>{
+  if(!anchor||!e.isPrimary)return;
+  const [x,y]=point(e),[a,b]=anchor;
+  crop=[Math.min(x,a),Math.min(y,b),Math.max(x,a)+1,Math.max(y,b)+1];
+  el('selection').hidden=false;showCrop();el('save').disabled=true;el('report').disabled=true;
+};
+screen.onpointerup=e=>{if(anchor&&e.isPrimary){screen.onpointermove(e);anchor=null;render()}};
+screen.onpointercancel=()=>{anchor=null;render()};
+function reset(next,tag){
+  raw=next;nativeTag=tag;anchor=null;beforeFault=null;
+  el('orientation').value=String(tag||0);el('buffer').value='stored';el('mirror').value='off';
+  fitCrop();setMode(0);
+}
+el('reset').onclick=()=>{requestId++;el('error').hidden=true;reset(sourceImage,7)};
+async function openFile(file){
+  if(!file)return;
+  const n=++requestId;
+  const error=el('error');error.hidden=false;error.textContent=t('wait');
+  try{
+    if(file.size>32*1024*1024)throw Error();
+    const meta=inspectJPEG(await file.arrayBuffer());
+    const bitmap=await createImageBitmap(new Blob(meta.parts,{type:'image/jpeg'}));
+    try{
+      if(n!==requestId)return;
+      if(bitmap.width!==meta.width||bitmap.height!==meta.height)throw Error();
+      const stored=canvas(bitmap.width,bitmap.height);
+      ctx(stored).drawImage(bitmap,0,0);
+      reset(stored,meta.orientation);error.hidden=true;
+    }finally{bitmap.close()}
+  }catch{if(n===requestId)error.textContent=t('ERROR')}
+}
+el('open').onclick=()=>el('file').click();
+el('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+document.ondragover=e=>{e.preventDefault();el('zone').classList.add('drop')};
+document.ondragleave=()=>el('zone').classList.remove('drop');
+document.ondrop=e=>{e.preventDefault();document.ondragleave();openFile(e.dataTransfer.files[0])};
+function save(blob,ext){
+  if(!blob)return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='cropproof.'+ext;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+}
+el('save').onclick=()=>out.toBlob(blob=>save(blob,'png'),'image/png');
+el('report').onclick=()=>save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'json');
+window.addEventListener('resize',layout);translate();
+
 </script></body></html>

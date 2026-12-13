@@ -1,0 +1,11 @@
+{
+  "input": {
+    "width": 5, "height": 3, "orientation": 7,
+    "pixels": "stored", "mirrored": false,
+    "crop": [0, 1, 2, 4]
+  },
+  "proposed": {
+    "bounds": [1, 1, 4, 3],
+    "orientAfterCrop": 7, "mirrorAfterOrientation": false
+  }
+}

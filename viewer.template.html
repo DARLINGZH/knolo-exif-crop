@@ -1,154 +1,77 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
-<title>Same box, different picture · EXIF crop lab</title>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CropProof • Knolo EXIF lab</title>
 <style>
-*{box-sizing:border-box}
-:root{--ink:#0c3040;--grey:#4d6570;--line:#d9e3e4;--teal:#006960;--pale:#def4e9;--orange:#ffbc57}
-body{margin:0;background:#eff3f1;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-main{width:min(1060px,94%);margin:0 auto;padding:32px 0}
-header,.tags,.choices,.head,footer,.summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header,.head,footer{justify-content:space-between}
-header{padding-bottom:15px;border-bottom:1px solid #c8d7d5}
-.label,header,.meta,.step,footer{font:600 12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.06em}
-.label,header,.step{color:var(--teal);text-transform:uppercase}
-h1{font-size:clamp(30px,4.2vw,49px);line-height:1.08;letter-spacing:-.045em;margin:22px 0 10px}
-h2,h3,p{margin:0}
-p{color:var(--grey)}
-.choices{margin:22px 0 14px;gap:6px}
-button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:10px 15px;cursor:pointer}
-button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
-button:hover{border-color:var(--teal)}
-button:focus-visible,summary:focus-visible{outline:3px solid #b35c00;outline-offset:2px}
-.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.head{padding:17px 22px;border-bottom:1px solid var(--line)}
-.meta{background:var(--pale);border-radius:6px;padding:4px 9px;letter-spacing:.01em;color:#00594c}
-h2{font-size:20px;letter-spacing:-.02em}
-.trace{display:grid;grid-template-columns:1fr 1fr 1fr}
-figure{margin:0;padding:18px 10px;text-align:center}
-figure+figure{border-left:1px solid var(--line)}
-.pixels{display:grid;gap:4px;justify-content:center;align-content:center;min-height:240px}
-.cell{height:var(--s);width:var(--s);display:grid;place-items:center;font:600 17px ui-monospace,Consolas,monospace;border-radius:6px;background:#eef2f2;color:#64797f;border:1px solid #e3eaeb}
-.picked{background:#c3ebdd;border-color:#85cdb7;color:#004a40}
-.origin{background:var(--orange);color:#4b2a00;border-color:#d48323}
-.step{display:block}
-code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
-figcaption{font-size:14px;line-height:1.4;color:var(--grey)}
-figcaption strong{display:block;font-size:15px;color:var(--ink)}
-.summary{background:#0c3040;color:white;padding:14px 22px;font-size:14px}
-.summary strong{color:var(--orange)}
-.story{display:grid;grid-template-columns:1.4fr 1fr;padding:22px;gap:34px;align-items:start}
-.story p{margin-top:9px;font-size:15px}
-aside{background:#f4f7f6;border:1px solid #e0e8e5;border-radius:10px;padding:14px;min-width:0}
-aside code{font-size:13px;display:block;margin-top:5px}
-summary{cursor:pointer;font-weight:650;font-size:14px}
-details{padding-top:9px;border-top:1px solid var(--line);margin-top:10px}
-pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
-footer{padding:16px 0;font-weight:400;color:var(--grey);letter-spacing:0}
-#equivalence{font-size:14px}
-:root{--s:clamp(29px,4.2vw,41px)}
-@media(max-width:720px){
-main{padding:16px 0}
-.choices button{padding:8px 10px}
-.trace{grid-template-columns:1fr 1fr}
-figure{padding:14px 4px}
-figure:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line);border-left:0;display:flex;align-items:center;justify-content:space-evenly;gap:12px;flex-wrap:wrap}
-figure:nth-child(3) .pixels{min-height:auto}
-.step{font-size:11px;letter-spacing:0}
-.story{grid-template-columns:1fr;gap:16px;padding:16px}
-.pixels{min-height:192px;gap:2px}
-:root{--s:clamp(22px,7vw,32px)}
-.cell{font-size:14px}
-figcaption,figcaption strong{font-size:13px}
-.head{padding:14px}
-}
-</style>
-</head>
-<body><main>
-<header><span>Knolo / EXIF crop lab</span><span>05 rules · 15 synthetic pixels</span></header>
-<h1>Same box, different picture</h1>
-<p>Switch between tags 6 and 7. Both crops use the same six pixels. Watch which letter comes first.</p>
-<nav class="choices" aria-label="Examples" id="modes"></nav>
-<section class="panel" aria-live="polite">
-<div class="head"><h2 id="title"></h2><div class="tags" id="tags"></div></div>
-<div class="trace">
-<figure><span class="step">01 / Preview</span><div class="pixels" id="view"></div><figcaption><strong>Selection</strong><code id="selection"></code></figcaption></figure>
-<figure><span class="step">02 / Input buffer</span><div class="pixels" id="buffer"></div><figcaption><strong>Source bounds</strong><code id="bounds"></code></figcaption></figure>
-<figure><span class="step">03 / Output</span><div class="pixels" id="result"></div><figcaption><strong>Row order</strong><code id="order"></code></figcaption></figure>
-</div>
-<div class="summary"><strong id="first"></strong><span id="equivalence"></span></div>
-<div class="story"><article><div class="label">Retrieved rule</div><div id="text"></div></article>
-<aside><div class="label">Recorded search</div><code id="query"></code><code id="receipt"></code>
-<details><summary>View verify and cite output</summary><pre id="proof"></pre></details>
-<p>This view replays a saved example. Run <b>npm run verify</b> to check the receipts against the image.</p>
-</aside></div></section>
-<footer><span>Pixel edges · left and top included · right and bottom excluded</span><span>Offline · No photo upload</span></footer>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#152e2a;font:15px/1.5 'Segoe UI',system-ui,sans-serif;--green:#116853;--line:#d6ded6;--mono:ui-monospace,Consolas,monospace}
+main,header{max-width:1176px;width:94%;margin:auto}header,nav,.row,.actions,.cap,.logo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.cap,.between{justify-content:space-between}header{padding:17px 0;border-bottom:1px solid #cbd5cb}.logo{font-size:21px;font-weight:720;letter-spacing:-.7px}.logo svg{width:30px;height:30px}
+small,.lab,code,.tag{font:12px/1.6 var(--mono);letter-spacing:.02em}.lab{color:#497167}.lab,small{font-weight:600}
+button,select,.open,input{font:inherit;color:inherit;max-width:100%;padding:7px 12px;border:1px solid #c5d2ca;border-radius:7px;background:#fff}
+button,.open,select{cursor:pointer;font-size:14px;font-weight:550}button:hover,.open:hover{border-color:#116853}button:disabled{opacity:.43;cursor:default}
+button[aria-pressed=true],.open{background:#153e35;color:white;border-color:#153e35}.open{padding:9px 14px}*:focus-visible{outline:3px solid #f4ab4d;outline-offset:3px}
+h1{font-size:clamp(29px,4.1vw,52px);letter-spacing:-.045em;line-height:1.12;margin:24px 0 8px}p{margin:5px 0;color:#506660}nav{margin:17px 0 16px;gap:6px}
+.grid{display:grid;grid-template-columns:1.04fr 1fr 1fr;gap:12px;align-items:start}.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;min-width:0}
+.cap{padding:14px 16px;font-weight:650}.tag{border-radius:5px;background:#edf2eb;padding:2px 7px;color:#3d5f52}
+.pad{padding:14px 16px}.stage{background:#122d2c;position:relative;display:grid;place-items:center;overflow:hidden;background-image:radial-gradient(#50615e 0.65px,transparent .8px);background-size:12px 12px}
+#zone{height:386px;padding:16px}#zone.drop{outline:4px solid #f5b649;outline-offset:-5px}
+#wrap{position:relative;box-shadow:0 2px 14px #0004}canvas{display:block;max-width:100%;max-height:100%}#screen{width:100%;height:100%;cursor:crosshair;touch-action:none}
+#selection{position:absolute;pointer-events:none;box-shadow:0 0 0 999px #031b204f,inset 0 0 0 2px #fff;background:linear-gradient(to right,transparent 33%,#fff5 33%,#fff5 33.4%,transparent 33.4%,transparent 66%,#fff5 66%,#fff5 66.4%,transparent 66.4%)}
+#selection:before,#selection:after{content:'';position:absolute;width:10px;height:10px;border:3px solid #ffca68}#selection:before{left:-2px;top:-2px;border-right:none;border-bottom:none}#selection:after{right:-2px;bottom:-2px;border-left:none;border-top:none}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:#eaf0e9}figure{margin:0;min-width:0}figure .stage{height:210px;border-radius:5px;padding:3px}
+figcaption{text-align:center;margin:7px 0 0;font-size:13px;color:#395249}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:14px}.controls select{width:100%;min-width:0}
+.coords{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}.coords input{width:100%;font:14px var(--mono);padding:8px 3px 8px 6px}
+#verdict{padding:17px;background:#dcf2df;color:#135d47}#verdict.fail{background:#ffebdb;color:#903518}#status{font:700 21px var(--mono)}#why{font-size:14px;line-height:1.5;margin-top:6px}
+.step{padding:12px 0;border-bottom:1px solid #e3e9e3}.step b{font-size:14px}.step span{display:block;overflow-wrap:anywhere;font:13px/1.55 var(--mono);margin-top:3px;color:#40635a}
+.step.bad span{color:#ad461b}.note{font-size:13px}.actions{margin-top:13px}.line{border-top:1px solid var(--line)}
+details{margin:14px 0 28px;padding:15px 17px;background:#fff;border:1px solid var(--line);border-radius:10px}summary{cursor:pointer;font-weight:600}pre{padding:12px;background:#edf2eb;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
+#error{background:#ffebdb;padding:10px;margin-bottom:12px;color:#8e351c}#origin{overflow-wrap:anywhere}.tiny{font-size:12px;color:#546c60}.label{display:block;font-size:12px;color:#506660}#clear{display:none}
+@media(max-width:980px){.grid{grid-template-columns:1fr 1fr}.grid>.card:last-child{grid-column:1/-1}}
+@media(max-width:680px){.grid{grid-template-columns:1fr}header{padding:12px 0}.lab{display:none}.logo{font-size:18px}.open,button{font-size:13px;padding:7px 10px}nav{display:grid;grid-template-columns:1fr 1fr}#zone{height:330px}figure .stage{height:190px}h1{margin-top:17px}.actions button{flex:1}}
+figure .stage{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+figure canvas{width:100%;height:100%;object-fit:contain}
+#coords input:invalid{border-color:#b14929}
+</style></head>
+<body><header><div class="logo"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#116853"/><path d="M10 5v17h17M5 10h17v17" stroke="white" stroke-width="2.5"/><circle cx="16" cy="16" r="2.5" fill="#ffcb6b"/></svg>CropProof <span class="lab">/ KNOLO 02</span></div>
+<div class="row"><button id="lang">中文</button><button id="open" class="open" data-t="open"></button><input hidden type="file" id="file" accept="image/jpeg,.jpg,.jpeg"></div></header>
+<main>
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<nav id="modes"><button data-t="safe"></button><button data-t="raw"></button><button data-t="short"></button><button data-t="reverse"></button></nav>
+<div id="error" role="alert" hidden></div>
+<div class="grid">
+<section class="card">
+<div class="cap"><span data-t="preview"></span><span id="dims" class="tag"></span></div>
+<div class="stage" id="zone"><div id="wrap"><canvas id="screen"></canvas><div id="selection"></div></div></div>
+<div class="pad"><div class="row between"><span id="origin" class="tiny"></span><button id="reset" data-t="reset"></button></div>
+<div class="coords" id="coords"></div><p class="tiny" data-t="drag"></p></div>
+</section>
+<section class="card">
+<div class="cap"><span data-t="compare"></span><span class="tag" id="box"></span></div>
+<div id="pair"><figure><div class="stage"><canvas id="ref"></canvas></div><figcaption data-t="expected"></figcaption></figure>
+<figure><div class="stage"><canvas id="out"></canvas></div><figcaption data-t="output"></figcaption></figure></div>
+<div class="pad controls"><label for="orientation" data-t="tag"></label><select id="orientation"></select>
+<label for="buffer" data-t="buffer"></label><select id="buffer"><option value="stored" data-t="stored"></option><option value="upright" data-t="upright"></option><option value="unknown" data-t="unknown"></option></select>
+<label for="mirror" data-t="mirror"></label><select id="mirror"><option value="off" data-t="off"></option><option value="on" data-t="on"></option><option value="unknown" data-t="unknown"></option></select></div>
+<div class="pad line"><small data-t="source"></small><div><code id="bounds"></code></div><p class="note" id="transform"></p></div>
+</section>
+<section class="card">
+<div class="cap"><span data-t="decision"></span><span class="tag" data-t="offline"></span></div>
+<div id="verdict" aria-live="polite"><div id="status"></div><div id="why"></div></div>
+<div class="pad">
+<div class="step"><b data-t="proof"></b><span id="receipt"></span></div>
+<div class="step"><b data-t="rule"></b><span id="rule"></span></div>
+<div class="step"><b data-t="coverage"></b><span id="range"></span></div>
+<div class="step"><b data-t="pixels"></b><span id="pixel"></span></div>
+<div class="actions"><button id="save" data-t="save"></button><button id="report" data-t="report"></button></div>
+<p class="tiny" data-t="privacy"></p></div>
+</section></div>
+<details><summary data-t="details"></summary><p class="note" data-t="scope"></p><pre id="trace"></pre></details>
 </main>
 <script>
-/*CROP*/
-const data=/*DATA*/;
-const byId = id => document.getElementById(id);
-const write = (id,s) => byId(id).textContent=s;
-const raw=['ABCDE','FGHIJ','KLMNO'].map(row=>[...row]);
-const horizontal=a=>a.map(r=>[...r].reverse());
-const rotate=a=>a[0].map((_,i)=>a.map(r=>r[i]).reverse());
-function orient(a,o){
-  if([2,4,5,7].includes(o)) a=horizontal(a);
-  for(let k=[0,0,0,2,2,3,1,1,3][o]; k>0; k--) a=rotate(a);
-  return a;
-}
-const section=(a,[l,t,r,b])=>a.slice(t,b).map(row=>row.slice(l,r));
-function grid(id,rows,selected,first){
-  const el=byId(id);
-  el.style.gridTemplateColumns='repeat('+rows[0].length+',var(--s))';
-  el.replaceChildren();
-  for(const v of rows.flat()){
-    const c=document.createElement('span');
-    c.textContent=v;
-    c.className='cell'+(v===first?' origin':selected.includes(v)?' picked':'');
-    el.append(c);
-  }
-}
-const labels=['6 · Quarter turn','7 · Reflection','6 · Selfie','6 · Decoded','8 · Edge'];
-function render(i){
-  const {input,query,rule,note,verify,cite}=data[i];
-  const {orientation,crop,mirrored=false,pixels='stored'}=input;
-  const map=locate(input);
-  const upright=orient(raw,orientation);
-  const preview=mirrored?horizontal(upright):upright;
-  const buffer=pixels==='stored'?raw:upright;
-  const patch=orient(section(buffer,map.bounds),map.orientAfterCrop);
-  const out=map.mirrorAfterOrientation?horizontal(patch):patch;
-  if(JSON.stringify(out)!==JSON.stringify(section(preview,crop))) throw Error('Pixel order mismatch');
-  const first=out[0][0];
-  grid('view',preview,out.flat(),first);
-  grid('buffer',buffer,out.flat(),first);
-  grid('result',out,out.flat(),first);
-  write('selection','['+crop.join(', ')+')');
-  write('bounds','['+map.bounds.join(', ')+')');
-  write('order',out.map(row=>row.join('')).join(' / '));
-  write('title',rule[0].replace(/^# /,''));
-  write('first',first+' is the first output pixel.');
-  write('equivalence','The patch matches the preview selection in every row.');
-  write('query','“'+query+'” → '+note+'.md');
-  write('receipt',verify.receiptId);
-  write('proof',JSON.stringify({verify,cite},null,2));
-  byId('text').replaceChildren(...rule.slice(1).map(line=>{
-    const p=document.createElement('p');p.textContent=line;return p;
-  }));
-  byId('tags').replaceChildren(...['EXIF '+orientation, pixels+' buffer',mirrored?'mirrored UI':'normal UI'].map(label=>{
-    const s=document.createElement('span');s.className='meta';s.textContent=label;return s;
-  }));
-  Array.from(byId('modes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-}
-labels.forEach((title,i)=>{
-  const button=document.createElement('button');
-  button.textContent=title;
-  button.onclick=()=>render(i);
-  byId('modes').append(button);
-});
-render(0);
+'use strict';
+/*CODE*/
+const records=/*RECORDS*/;
+/*UI*/
 </script></body></html>

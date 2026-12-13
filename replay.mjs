@@ -6,6 +6,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { join, resolve } from 'node:path';
 import { cases, locate } from './crop.mjs';
 
+import {requests, required, relevance, replayGrid} from './rules.mjs';
+
 process.chdir(import.meta.dirname);
 const mode = process.argv[2] ?? '--demo';
 assert(['--demo','--verify','--record'].includes(mode));
@@ -53,99 +55,117 @@ put(join(fresh,'pin.json'),pin);
 if (mode !== '--record') assert.deepEqual(json(join(shipped,'pin.json')),pin);
 console.log('Pinned V5',sha256,stateRoot);
 
-put(mounts, {agentId:'box',sessionId:'crop',auditDir:join(tmp,'audit'),
-  mounts:[{id:'files',path:image,sha256,stateRoot,agents:['box'],principal:'box:reader',
-    policyPath:join(tmp,'build','policy.json')}]});
-const server = spawn(process.execPath,[mcp,'--config',mounts],
-  {env, windowsHide:true, stdio:['pipe','pipe','inherit'],timeout:90000});
-const lines = createInterface({input:server.stdout})[Symbol.asyncIterator]();
-let id=0;
-function send(message) {
-  server.stdin.write(JSON.stringify({jsonrpc:'2.0',...message})+'\n');
-}
-async function request(method,params) {
-  send({id:++id, method, params});
-  for (;;) {
-    const line = await lines.next();
-    assert(!line.done,'MCP server exited before replying');
-    const response = JSON.parse(line.value);
-    if (response.id === undefined) continue;
-    assert.equal(response.id,id);
-    assert(!response.error,JSON.stringify(response.error));
-    return response.result;
+const hits={};
+async function readNotes(clipped) {
+  put(mounts, {...(clipped?{maxExcerptBytes:96}:{}),agentId:'box',sessionId:'crop',auditDir:join(tmp,'audit'),
+    mounts:[{id:'files',path:image,sha256,stateRoot,agents:['box'],principal:'box:reader',
+      policyPath:join(tmp,'build','policy.json')}]});
+  const server = spawn(process.execPath,[mcp,'--config',mounts],
+    {env, windowsHide:true, stdio:['pipe','pipe','inherit'],timeout:90000});
+  const lines = createInterface({input:server.stdout})[Symbol.asyncIterator]();
+  let id=0;
+  function send(message) {
+    server.stdin.write(JSON.stringify({jsonrpc:'2.0',...message})+'\n');
+  }
+  async function request(method,params) {
+    send({id:++id, method, params});
+    for (;;) {
+      const line = await lines.next();
+      assert(!line.done,'MCP server exited before replying');
+      const response = JSON.parse(line.value);
+      if (response.id === undefined) continue;
+      assert.equal(response.id,id);
+      assert(!response.error,JSON.stringify(response.error));
+      return response.result;
+    }
+  }
+  async function call(name,args={}) {
+    const r = await request('tools/call',{name,arguments:args});
+    assert(!r.isError,JSON.stringify(r.content));
+    return r.structuredContent;
+  }
+
+
+  try {
+    await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},
+      clientInfo:{name:'crop-lab',version:'1.0.0'}});
+    send({method:'notifications/initialized',params:{}});
+    const {results:[check]} = await call('knolo_verify');
+    assert(check.valid && check.byteSha256===sha256 && check.stateRoot===stateRoot);
+    for (const {id:key,note,query} of requests.filter(r=>(r.id==='short7')===clipped)) {
+      const {hits:[hit]}=await call('knolo_search',{query,limit:1});
+      assert.equal(hit?.match,'all',query);
+      const {imageId,objectId}=hit;
+      const {content}=await call('knolo_get',{imageId,objectId,stateRoot});
+      assert(content.startsWith('source: notes/'+note+'.md\n'),key+': '+content.slice(0,60));
+      if (clipped) {
+        assert.equal(objectId,hits.tag7.objectId);
+        assert.equal(Buffer.byteLength(content),96);
+        assert(hits.tag7.content.startsWith(content));
+      } else assert(content.endsWith(source[note].trimEnd()));
+      const bytes=clipped ? hits.tag7.bytes : Buffer.byteLength(content);
+      hits[key]={...hit,bytes,content};
+      if(mode!=='--verify') run(cli,'receipt','export',hit.receiptId,'--config',mounts,
+        '--redact','--out',join(out,key+'.json'));
+    }
+  } finally {
+    server.stdin.end();
+    server.kill();
   }
 }
-async function call(name,args={}) {
-  const r = await request('tools/call',{name,arguments:args});
-  assert(!r.isError,JSON.stringify(r.content));
-  return r.structuredContent;
-}
+await readNotes(false);
+await readNotes(true);
 
-const hits = {};
-try {
-  await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},
-    clientInfo:{name:'crop-lab',version:'1.0.0'}});
-  send({method:'notifications/initialized',params:{}});
-  const {results:[check]} = await call('knolo_verify');
-  assert(check.valid && check.byteSha256===sha256 && check.stateRoot===stateRoot);
-  for (const {note,query} of cases) {
-    const {hits:[hit]} = await call('knolo_search',{query,limit:1});
-    assert.equal(hit.match,'all');
-    const {imageId,objectId} = hit;
-    const {content} = await call('knolo_get',{imageId,objectId,stateRoot});
-    assert(content.startsWith('source: notes/'+note+'.md\n'));
-    assert(content.endsWith(source[note].trimEnd()), 'Unexpected note content: '+content);
-    hits[note] = hit;
-  }
-} finally {
-  server.stdin.end();
-  server.kill();
-}
-
-const report = [];
-const bundleFile = note => join(out,note+'.json');
-function verifyBinding(item,bundle) {
-  const r = bundle.receipt;
-  assert.equal(r.query,item.query);
-  assert.equal(r.match,'all');
-  assert.equal(r.hitCount,1);
-  assert.equal(r.returned[0].objectId,hits[item.note].objectId);
-  assert.equal(r.stateRoot,stateRoot);
-  assert.equal(r.byteSha256,sha256);
-  assert.equal(r.caller,undefined);
-}
-for (const item of cases) {
-  const {note,query,input,expected} = item;
-  const file = bundleFile(note);
-  if (mode !== '--verify') run(cli,'receipt','export',hits[note].receiptId,
-    '--config',mounts,'--redact','--out',file);
-  verifyBinding(item,json(file));
+const bundleFile=key=>join(out,key+'.json');
+const report=[];
+for (const {id:key,note,query} of requests) {
+  const file=bundleFile(key);
   const verify=run(cli,'receipt','verify',file,'--pack',image);
   const cite=run(cli,'receipt','cite',file,'--pack',image);
   assert(verify.ok && verify.integrity==='record-and-replay' && verify.redactedCaller);
   assert.equal(cite.bundleSha256,'sha256-'+sha(readFileSync(file)));
-  const result=locate(input);
-  assert.deepEqual(result.bounds,expected);
-  report.push({note,query,input,result,verify,cite});
-  console.log(query,'=>',result.bounds,'=>',verify.integrity);
+  const r=json(file).receipt;
+  const {bytes,objectId}=hits[key];
+  assert.equal(r.caller,undefined);
+  assert.equal(r.stateRoot,stateRoot);
+  assert.equal(r.byteSha256,sha256);
+  const row={id:key,note,query,objectId,bytes,range:r.returned[0],terms:r.queryResult.plan.textQuery.terms.map(t=>t.text),verify,cite};
+  const status=relevance(row,r);
+  assert.equal(status,key==='short7'?'INCOMPLETE':'PASS',key);
+  if(key==='short7') assert.equal(row.range.end,96);
+  if(key.startsWith('raw')) assert.deepEqual(row.terms,['exif']);
+  report.push(row);
+  console.log(key,query,note,row.range.end+'/'+bytes);
 }
+const byKey=Object.fromEntries(report.map(v=>[v.id,v]));
+const check=(key,offered)=>relevance(byKey[key],json(bundleFile(offered)).receipt);
+const grid=['ABCDE','FGHIJ','KLMNO'].map(r=>Array.from(r));
+for(const {input,expected,proofs} of cases) {
+  assert.deepEqual(required(input),proofs);
+  assert.deepEqual(locate(input).bounds,expected);
+  for(const key of required(input)) assert.equal(check(key,key),'PASS');
+  assert(replayGrid(grid,input).ok);
+}
+for (let tag=1; tag<=8; tag++) assert.equal(check('tag'+tag,'tag'+tag),'PASS');
+assert.equal(check('tag7','tag6'),'WRONG_RULE');
+assert.equal(check('tag7','raw7'),'WRONG_RULE');
+assert.equal(check('tag7','short7'),'INCOMPLETE');
+assert.equal(check('tag6','tag8'),'WRONG_RULE');
+assert.equal(replayGrid(grid,cases[1].input,locate(cases[0].input)).ok,false);
 put(join(fresh,'verification.json'),report);
-if (mode==='--verify') assert.deepEqual(report,json(join(shipped,'verification.json')));
-
-// The first two cases give the very same bounds but require different evidence.
-assert.throws(()=>verifyBinding(cases[0],json(bundleFile(cases[1].note))),assert.AssertionError);
+if(mode==='--verify')assert.deepEqual(report,json(join(shipped,'verification.json')));
 const changed = readFileSync(image);
 changed[changed.length-1]^=1;
 const bad = join(tmp,'changed.v5');
 writeFileSync(bad,changed);
-const rejected = spawnSync(process.execPath,[cli,'receipt','verify',bundleFile('diagonal'),'--pack',bad],
+const rejected = spawnSync(process.execPath,[cli,'receipt','verify',bundleFile('tag7'),'--pack',bad],
   {env,encoding:'utf8',timeout:30000,windowsHide:true});
 assert.equal(rejected.status,1);
 assert.match(rejected.stderr,/mismatch|does not match|digest|invalid|sha256|verif/i);
-console.log('Rejected a valid receipt for the wrong case and a one-byte image change.');
+console.log('Rejected wrong rule, truncated evidence, reordered pixels and a changed image.');
 if (mode==='--record') {
   mkdirSync(shipped);
-  for (const f of ['files.v5','pin.json','verification.json',...cases.map(c=>c.note+'.json')])
+  for (const f of ['files.v5','pin.json','verification.json',...requests.map(c=>c.id+'.json')])
     copyFileSync(join(fresh,f),join(shipped,f));
 }
 console.log('Evidence:',mode==='--demo'?fresh:shipped);

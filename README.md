@@ -1,75 +1,73 @@
-# Same box, different picture
+# CropProof · Same box, different picture
 
-A Knolo Lane 3 pack for agents that translate a photo preview selection into source pixel coordinates. Compare EXIF 6 and 7 on this 5 × 3 synthetic grid. A selection from (0, 1) to (2, 4) covers the same six stored pixels in both cases. Their **display order changes**.
+[中文说明](README.zh.md) · [Single-file viewer](index.html) · [15 CLI results](evidence/verification.json) · [Image pin](evidence/pin.json)
 
-```text
-     stored                  6         7
-    A B C D E              L G       N I
-    F G H I J              M H       M H
-    K L M N O              N I       L G
-```
+**Three searches. Three valid receipts. One wrong rule.** With the pinned MCP version, `EXIF 6`, `EXIF 7` and `EXIF 8` all reduce to `exif`. At a limit of one, they return the same rotation note. It explains 6 and 8. A photo tagged 7 needs a reflection.
 
-A bounds check alone would pass either answer. The lab tests the ordered pixel arrays. It also shows why an agent should bind a verified search receipt to the specific transformation it used.
+Download **[index.html](index.html)** using GitHub’s Download raw file button and open it locally. Try **Search “EXIF 7”**, **Clip to 96 bytes**, then **Reverse rows**. All three failures have an authentic receipt. Only the last one changes the picture.
 
-## Replay
+![An upright cabin and a reversed crop occupy identical source bounds. The checker stops the export.](examples/reverse.png)
 
-Download [index.html](index.html) using GitHub’s **Download raw file** button and open it locally. Switch between the first two examples and watch the top-left pixel change from L to N while the source box stays fixed. The single file works offline and displays all five recorded receipts. Rebuild it with `node make-viewer.mjs` or compare it with the source using `node make-viewer.mjs --check`.
+## What does each check establish?
 
-Use Node.js 22.16 or later and npm. Run from this folder. The command-line checks were exercised with Node 24.16.0 on Windows.
+| Case | Observed result | Decision |
+|---|---|---|
+| [Raw query](evidence/raw7.json) | `exif` retrieves the wrong document | WRONG_RULE |
+| [Full rule](evidence/tag7.json) | `cropseven` returns the diagonal note, 596 of 596 bytes | PASS |
+| [Same query and object](evidence/short7.json) | A second real MCP mount caps the excerpt at 96 bytes | INCOMPLETE |
+| Same complete receipt, wrong output | The stored bounds match. The first row becomes the last. | WRONG_ORDER |
+| Unknown decoder or preview state | There is no single justified transform | NEED_CONTEXT |
+
+A caller supplies the numeric orientation separately. [Rule selection](rules.mjs) maps it to one of eight whole words and adds the boundary, mirror and decoder notes as needed. [Knolo’s search behavior](https://github.com/HiveForensics-AI/knolo-core/issues/131) is unchanged. Even for two rules in one document we check the exact query. For this small pack we require the complete object, including its Box header. This conservative policy can reject a partial result that happens to include the answer.
+
+The CLI checks retrieval integrity against the pinned bytes. The host checks applicability. An independent array test and the viewer check pixel order. None of those checks can establish whether the camera wrote the right tag.
+
+## Replay offline after installation
+
+Use Node 22.16+ and npm. From this directory run
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
-npm test
-npm run verify
+npm run check
 npm run demo
+node plan.mjs examples/seven.json
 ```
 
-Only installation needs the npm registry. The geometry tests also run with just `node --test crop.test.mjs`, without npm dependencies.
-
-* **test** checks all 39,200 valid rectangles across widths and heights 1–5, all eight EXIF tags, two buffer states and two preview modes. An independent reference rotates and flips arrays before slicing. Additional checks exercise examples, bad dimensions, invalid tags, empty rectangles and other invalid inputs.
-* **verify** rebuilds the five notes in isolation, compares both pins, mounts the shipped image via a local stdio MCP server, retrieves the expected source for each case and checks the five shipped bundles with Knolo CLI. The full `verify` and `cite` outputs must match [the published report](evidence/verification.json). Two negative controls reject a valid receipt under the wrong example and a one-byte change to the image.
-* **demo** builds and exports a fresh pack, mounts it via MCP and creates fresh caller-redacted receipts. Audit data, temporary configuration and new outputs stay in a separate run directory under `.work/`. The command prints its location. Fresh receipts have their own identifiers, durations and digests. The pack bytes must match the shipped pin.
-
-## Using the rules
-
-Pass the original stored width, height and integer tag, even for an upright buffer. Specify the crop on the full-resolution preview with x increasing rightward and y increasing downward. Left and top are inclusive. Right and bottom are exclusive.
-
-```js
-import { locate } from './crop.mjs';
-const plan = locate({
-  width: 5, height: 3, orientation: 6,
-  crop: [0, 1, 2, 4], pixels: 'stored', mirrored: false
-});
-// plan.bounds = [1,1,4,3]
-// Crop the source, apply plan.orientAfterCrop, then mirror horizontally
-// if plan.mirrorAfterOrientation is true to match the preview.
-```
-
-The manual contract is deliberate. An agent must check whether decoding already applied EXIF and whether a preview widget added a separate mirror. Coordinates must already be in native display pixels. This example does not read photo files, inspect metadata, resample a thumbnail, infer CSS letterboxing or model perspective correction.
-
-| MCP query | Decision | Redacted evidence |
-|---|---|---|
-| clockwise portrait | Undo the quarter turn | [rotation](evidence/rotation.json) |
-| diagonal reflection | Distinguish tag 7 from tag 6 | [diagonal](evidence/diagonal.json) |
-| selfie overlay | Undo a widget flip first | [mirror](evidence/mirror.json) |
-| normalized decoder | Avoid applying the tag twice | [decoder](evidence/decoder.json) |
-| exclusive boundary | Keep the last pixel in frame | [edges](evidence/edges.json) |
-
-To check just one receipt against the [local image](evidence/files.v5), run
+* **check** runs the tests, reconstructs the image from the five [source notes](notes/), compares both pins and uses MCP over local stdio. It verifies and cites the 15 shipped bundles, compares the complete [recorded outputs](evidence/verification.json) and checks the offline page against its sources.
+* **demo** exports new caller-redacted receipts in a fresh directory under `.work/`. The pack is reproducible. Receipt IDs, timings and bundle digests can change.
+* **Tests** compare 39,200 small rectangular crops with direct array slicing, exercise large coordinates, invalid inputs, a single-byte image change, authentic but unsuitable evidence and a proposed transform with the right bounds and wrong orientation.
+* **One receipt** can be checked without running the whole suite.
 
 ```sh
-node node_modules/@knolo/cli/bin/knolo.mjs receipt verify evidence/diagonal.json --pack evidence/files.v5
-node node_modules/@knolo/cli/bin/knolo.mjs receipt cite evidence/diagonal.json --pack evidence/files.v5
+node node_modules/@knolo/cli/bin/knolo.mjs receipt verify evidence/tag7.json --pack evidence/files.v5
+node node_modules/@knolo/cli/bin/knolo.mjs receipt cite evidence/tag7.json --pack evidence/files.v5
 ```
 
-The portable receipt establishes retrieval integrity. The independent array tests evaluate geometry. The receipt alone cannot establish that input metadata, the knowledge note or a crop decision is correct.
+### Use it in a host
 
-## Pin and provenance
+Pass a JSON file to [plan.mjs](plan.mjs) or write one object to standard input. Use trusted local files. The repository’s report and pinned image are the reference. A caller may substitute a local bundle by rule ID. Try adding `"receipts":{"tag7":"evidence/raw7.json"}` or `"receipts":{"tag7":"evidence/short7.json"}` at the top level of [the example](examples/seven.json). Paths resolve from your working directory.
 
-* SHA-256 `5d97d1017e9c26abab5db80cc52b3c131aa5faab09bfd6d3f315e5b47fe65889`
-* State root `sha256-22bd0e8c5e05f58f00fe88deec1393884a7bc8b178ec48a892d4ce84bb4d52b6`
-* [Pin](evidence/pin.json) · [Sources](notes/) · [Replay program](replay.mjs) · [Tests](crop.test.mjs)
+```json
+{"input":{"width":5,"height":3,"orientation":7,"pixels":"stored","mirrored":false,"crop":[0,1,2,4]}}
+```
 
-The image contains five original English notes, each retrieved as a single chunk. The builder stages only those notes. Skills, transcripts and memory have empty roots. The queries are public and the caller identity is redacted. All image examples are synthetic arrays of labels. The [ExifTool tag reference](https://exiftool.org/TagNames/MWG.html) provides the orientation conventions.
+This returns `bounds=[1,1,4,3]`, `orientAfterCrop=7`, and `mirrorAfterOrientation=false`. Crop the input buffer, orient the patch, then apply any extra mirror. An optional `proposed` object checks these three fields. A refusal exits with code 1. This interface validates a plan, without reading a photograph. For coordinate math alone, import `locate` from [crop.mjs](crop.mjs).
 
-[DARLINGZH](https://github.com/DARLINGZH) is the human entrant for [Knolo challenge #294](https://github.com/HiveForensics-AI/knolo-core/issues/294) and takes responsibility for this [Apache-2.0](LICENSE) contribution. OpenAI Codex wrote the notes, synthetic examples and code, ran the checks and prepared the submission at the entrant’s direction.
+Supply stored width and height even for an upright buffer. Specify `pixels` as `stored` or `upright` and `mirrored` as a boolean. Coordinates are full-resolution preview edges, left and top inclusive, right and bottom exclusive. Convert scaled or letterboxed preview coordinates first.
+
+### Local JPEG lab
+
+Drop a JPEG onto the viewer or open it from disk. Drag a new rectangle or edit the four edge values. The viewer reads the primary TIFF orientation, strips APP1 segments from a temporary decode copy and applies the selected transform explicitly. Manual tag changes are simulations. The decoder selector models which buffer the cropper receives. Missing orientation requires an explicit choice. Conflicting orientation values are rejected. Supported files are common baseline or progressive JPEGs up to 32 MiB, 16 MP and 8192 pixels per side.
+
+The page replays the recorded rule checks and compares the current pixels locally. It does not start a live MCP server. PNG export is enabled only on success. The JSON report omits filenames, JPEG metadata other than orientation and dimensions, and image pixels. The page has no external assets or network API access. The supplied illustration is drawn in code.
+
+The optional [browser test](browser.test.mjs) needs Playwright and Edge. Set `CROP_PLAYWRIGHT` to an installed Playwright module directory if needed. Run `node browser.test.mjs` and, on Windows, `./windows-check.ps1` in PowerShell. The test generates eight synthetic JPEG fixtures locally, compares native browser orientation with explicit decoding and checks 32 crop combinations. The Windows script compares all channels with System.Drawing, allowing a difference of four levels for decoder rounding. Rebuild the page with `node make-viewer.mjs`.
+
+## Pin and disclosure
+
+* SHA-256 `59736cedb2c6db3fb8e75d3ac35e66ac989556db3df29561a870ce3516fde8bb`
+* stateRoot `sha256-b0aa64eec5c597f3408fc42d1ccb545b5584e130bc8ef361949db9ec2069e49e`
+
+[Lane 3 · Knolo challenge #294](https://github.com/HiveForensics-AI/knolo-core/issues/294) · [Apache-2.0](LICENSE) · [Orientation conventions](https://exiftool.org/TagNames/MWG.html)
+
+DARLINGZH is the human entrant responsible for this contribution. OpenAI Codex wrote and tested the notes, code, illustration and synthetic examples at the entrant’s direction. The pack includes only the five English notes. The builder excludes memory, transcripts, skills and personal photos.
