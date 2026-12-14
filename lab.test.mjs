@@ -14,6 +14,43 @@ const rows=json('evidence/verification.json');
 const proof=id=>rows.find(row=>row.id===id);
 const read=id=>json('evidence/'+id+'.json').receipt;
 const seven=json('examples/seven.json');
+test('a consistent report for the adjacent crop is stale for this job',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'crop-job-'));
+  const job=join(dir,'job.json'), file=join(dir,'report.json');
+  function check(args,status) {
+    const p=spawnSync(process.execPath,['audit.mjs',...args],{
+      cwd:import.meta.dirname,encoding:'utf8',timeout:60000,windowsHide:true
+    });
+    assert.equal(p.status,status==='CONSISTENT'?0:1,p.stderr);
+    const record=JSON.parse(p.stdout);
+    assert.equal(record.status,status);
+    assert.equal(record.pixelsVerified,false);
+    return record;
+  }
+  try {
+    const request=json('examples/job.json'), report=json('examples/report-ok.json');
+    const args=['--expect-input',job,file];
+    const text=JSON.stringify(request);
+    writeFileSync(job,text);
+    writeFileSync(file,JSON.stringify(report));
+    assert.equal(check(args,'CONSISTENT').inputMatched,true);
+    report.input.crop=[1,160,321,640];
+    report.plan=locate(report.input);
+    writeFileSync(file,JSON.stringify(report));
+    check([file],'CONSISTENT');
+    check(args,'INPUT_MISMATCH');
+    check([...args,file],'INVALID_INPUT');
+    check(args.slice(0,2),'INVALID_INPUT');
+    check(['--expect-input',job,'examples/report-reversed.json'],'BLOCKED');
+    for(const invalid of [text.replace('800','800.0000000000000001'),
+      text.replace('"width":','"width":7,"width":'),
+      JSON.stringify({...request,receipts:{}}),JSON.stringify(report)]){
+      writeFileSync(job,invalid);
+      check(args,'INVALID_INPUT');
+    }
+  } finally {rmSync(dir,{recursive:true,force:true})}
+});
+
 test('each CLI checks exactly one input and never drops a second file',()=>{
   const blocked='examples/report-reversed.json';
   for(const [file,path,ok,invalid] of [

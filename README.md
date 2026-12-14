@@ -24,9 +24,9 @@ The CLI checks retrieval integrity against the pinned bytes. The host checks app
 
 ## Replay offline after installation
 
-`plan.mjs` and `audit.mjs` check one object per process. Give one path, or omit
-all arguments to read standard input. Blank paths and multiple arguments are
-rejected. For a batch, run once per file and check every exit code.
+By default, `plan.mjs` and `audit.mjs` read one file or standard input.
+Blank paths and extra positional arguments are rejected. For a batch,
+run once per file and check every exit code.
 
 Use Node 22.16+ and npm. From this directory run
 
@@ -48,6 +48,23 @@ node node_modules/@knolo/cli/bin/knolo.mjs receipt cite evidence/tag7.json --pac
 ```
 
 ### Recheck a JSON export
+
+**Did the reviewer send back the correct crop?** Keep the original
+[job](examples/job.json) separately. A one-pixel shift can preserve the area,
+orientation and both valid receipts. Compare the report with that job before
+accepting it.
+
+```sh
+node audit.mjs --expect-input examples/job.json examples/report-ok.json
+```
+
+This mode takes exactly two file paths. The first file must contain only an
+`input` object with the six fields shown in the example. Change its crop to
+`[1,160,321,640]` in a copy and the same report returns `INPUT_MISMATCH`
+(exit 1). Matching dimensions, orientation, buffer type, mirror and crop
+yield `inputMatched: true` and still require the normal evidence checks.
+Check the exit code. Even a match cannot distinguish two photos with the
+same settings. No filenames or pixels are added to the report.
 
 The [normal](examples/report-ok.json) and [reversed](examples/report-reversed.json) reports share a plan and the same two verified rules. The second records 141,542 pixel differences out of 153,600 in the captured illustration. Try each command separately after installing dependencies.
 

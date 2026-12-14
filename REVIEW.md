@@ -1,5 +1,27 @@
 # CropProof review log
 
+## 2026-12-15 · Can the right receipts accompany the wrong crop?
+
+At `f1b3ff3`, I checked two reports based on the built-in illustration.
+Moving the display rectangle one pixel right, from [0,160,320,640] to
+[1,160,321,640], moved the stored bounds from [160,160,640,480] to
+[160,159,640,479]. The count stayed at 153,600 and the same two verified
+rules applied. Both reports returned CONSISTENT when checked separately.
+That checks internal agreement but cannot identify a stale handoff.
+
+The optional [job comparison](README.md#recheck-a-json-export) now checks
+the six input fields against a separately retained job before the usual
+report audit. It rejects the adjacent crop with INPUT_MISMATCH. A matching
+job paired with reversed rows still returns BLOCKED. The regression test
+also checks malformed, repeated and unexpected fields and extra arguments.
+The caller must preserve the original job. Identical crop instructions on
+different photos remain indistinguishable. Reports carry no image digest.
+
+Windows verification covered 13 test groups, the pinned five-note pack,
+15 receipt lookups and the offline viewer. All eight independent orientation
+comparisons had a maximum channel difference of zero. Pack and viewer bytes
+are unchanged. OpenAI Codex implemented and tested this update for DARLINGZH.
+
 ## 2026-12-14 · A byte boundary that rounded up
 
 The diagonal note contains 596 bytes. In a local copy of the tag 7 bundle,

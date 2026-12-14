@@ -1,0 +1,10 @@
+{
+  "input": {
+    "width": 800,
+    "height": 480,
+    "orientation": 7,
+    "pixels": "stored",
+    "mirrored": false,
+    "crop": [0, 160, 320, 640]
+  }
+}

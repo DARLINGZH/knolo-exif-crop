@@ -70,8 +70,27 @@ function audit(r) {
   return result(status==='PASS'?'CONSISTENT':'BLOCKED',{viewerStatus:status,checked:ids});
 }
 
+// A perfectly consistent report can still belong to the previous crop.
+// The job comes from the caller, never from a path in the report.
+function run(args) {
+  if(args[0]!=='--expect-input')return audit(readRequest(args));
+  if(args.length!==3)return result('INVALID_INPUT');
+  let job;
+  try {
+    job=readRequest([args[1]]);
+    if(!same(Object.keys(job),['input']) ||
+       !same(Object.keys(job.input).sort(),['crop','height','mirrored','orientation','pixels','width']))
+      return result('INVALID_INPUT');
+    locate(job.input);
+  } catch {return result('INVALID_INPUT')}
+  const report=readRequest([args[2]]);
+  if(report?.format!=='cropproof-report-v1')return result('INVALID_REPORT');
+  if(!same(report.input,job.input))return result('INPUT_MISMATCH');
+  return {...audit(report),inputMatched:true};
+}
+
 let answer;
-try {answer=audit(readRequest(process.argv.slice(2)))}
+try {answer=run(process.argv.slice(2))}
 catch {answer=result('INVALID_REPORT')}
 console.log(JSON.stringify(answer,null,2));
 if(answer.status!=='CONSISTENT')process.exitCode=1;
