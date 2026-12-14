@@ -18,6 +18,10 @@ export function parseRequest(text) {
   return value;
 }
 
-export function readRequest(path) {
-  return parseRequest(new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(path)));
+// Never silently check just the first file in an expanded shell glob.
+export function readRequest(args) {
+  if(args.length>1 || (args.length===1 && !args[0].trim()))
+    throw Error('Expected one file path or no arguments for stdin');
+  const bytes=readFileSync(args.length ? args[0] : 0);
+  return parseRequest(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }

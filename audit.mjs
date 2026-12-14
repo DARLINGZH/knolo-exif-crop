@@ -71,7 +71,7 @@ function audit(r) {
 }
 
 let answer;
-try {answer=audit(readRequest(process.argv[2]||0))}
+try {answer=audit(readRequest(process.argv.slice(2)))}
 catch {answer=result('INVALID_REPORT')}
 console.log(JSON.stringify(answer,null,2));
 if(answer.status!=='CONSISTENT')process.exitCode=1;

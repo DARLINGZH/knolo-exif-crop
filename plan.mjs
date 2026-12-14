@@ -49,7 +49,7 @@ function check(request) {
   return {status:'PASS',scope:'plan-only',plan,used};
 }
 let result;
-try { result=check(readRequest(process.argv[2]||0)) }
+try { result=check(readRequest(process.argv.slice(2))) }
 catch {result={status:'INVALID_INPUT'}}
 console.log(JSON.stringify(result,null,2));
 if(result.status!=='PASS')process.exitCode=1;

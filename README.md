@@ -24,6 +24,10 @@ The CLI checks retrieval integrity against the pinned bytes. The host checks app
 
 ## Replay offline after installation
 
+`plan.mjs` and `audit.mjs` check one object per process. Give one path, or omit
+all arguments to read standard input. Blank paths and multiple arguments are
+rejected. For a batch, run once per file and check every exit code.
+
 Use Node 22.16+ and npm. From this directory run
 
 ```sh

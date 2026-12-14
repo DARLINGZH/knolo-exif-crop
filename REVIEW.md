@@ -1,5 +1,22 @@
 # CropProof review log
 
+## 2026-12-14 · Two reports, one misleading success
+
+At `b6c4903`, running `node audit.mjs examples/report-ok.json examples/report-reversed.json`
+returned `CONSISTENT` and exit 0. The second file alone returned `BLOCKED`.
+The planner also accepted a valid request followed by an ignored report.
+Both commands silently switched to stdin when a wrapper supplied an empty path.
+
+The commands now require one nonblank file argument or no arguments for stdin.
+An ambiguous invocation exits 1 before reading any input. A batch caller should
+invoke the CLI once per file and collect every outcome.
+
+Run `node --test --test-name-pattern="each CLI" lab.test.mjs` for the regression.
+It checks both commands with a single path, stdin, two different files, a
+repeated path, an empty path and whitespace. All twelve cases passed locally.
+The image, receipts and viewer are unchanged. OpenAI Codex implemented and
+tested this change for DARLINGZH.
+
 ## 2026-12-14 · A second orientation after the first scan
 
 At `543f0f7`, a synthetic JPEG with primary orientation 7 and a conflicting orientation 6 immediately before the end marker opened in Edge as EXIF 7 with a green PASS. The parser stopped at the first scan header, so the second APP1 reached the decoder unchecked. A missing end marker also passed the parser, although Edge refused that particular incomplete file. A test for truncated files had accidentally reused the oversized fixture's bytes through a shared Buffer slice.

@@ -12,6 +12,26 @@ const rows=json('evidence/verification.json');
 const proof=id=>rows.find(row=>row.id===id);
 const read=id=>json('evidence/'+id+'.json').receipt;
 const seven=json('examples/seven.json');
+test('each CLI checks exactly one input and never drops a second file',()=>{
+  const blocked='examples/report-reversed.json';
+  for(const [file,path,ok,invalid] of [
+    ['plan.mjs','examples/seven.json','PASS','INVALID_INPUT'],
+    ['audit.mjs','examples/report-ok.json','CONSISTENT','INVALID_REPORT']
+  ]){
+    function run(args,input,code,status){
+      const proc=spawnSync(process.execPath,[file,...args],{
+        cwd:import.meta.dirname,encoding:'utf8',input:JSON.stringify(input),
+        timeout:60000,windowsHide:true
+      });
+      assert.equal(proc.status,code,proc.stderr);
+      assert.equal(JSON.parse(proc.stdout).status,status);
+    }
+    run([],json(path),0,ok);
+    run([path],json(blocked),0,ok);
+    for(const args of [[path,blocked],[path,path],[''],['   ']])
+      run(args,json(path),1,invalid);
+  }
+});
 test('raw JSON preserves exact integer intent and unique object members',()=>{
   for(const s of ['1.00000000000000001','6.99999999999999999','1e-400','-1e-400',
     '9007199254740991.1','9007199254740992','1e9999','0.001','3.5'])
