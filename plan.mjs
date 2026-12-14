@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {verifyKnoloReceiptBundleV1} from '@knolo/core';
 import {locate} from './crop.mjs';
 import {required,relevance} from './rules.mjs';
-import {readRequest} from './request-json.mjs';
+import {parseRequest,readRequest} from './request-json.mjs';
 
 const root=import.meta.dirname;
 const file=name=>resolve(root,'evidence',name);
@@ -25,16 +25,19 @@ function check(request) {
   const keys=required(input);
   if(Object.keys(receipts).some(k=>!keys.includes(k)))return {status:'UNEXPECTED_RULE'};
   const used=[];
+  let image;
   for(const id of keys) {
     const ref=references.find(r=>r.id===id);
     const bundle=Object.hasOwn(receipts,id)?resolve(receipts[id]):file(id+'.json');
     try {
-      const raw=execFileSync(process.execPath,[resolve(root,'node_modules/@knolo/cli/bin/knolo.mjs'),
-        'receipt','verify',bundle,'--pack',file('files.v5')],
-        {cwd:root,encoding:'utf8',windowsHide:true,timeout:30000,stdio:['ignore','pipe','pipe']});
-      const proof=JSON.parse(raw);
-      if(!proof.ok || !proof.redactedCaller || proof.integrity!=='record-and-replay')throw Error();
-      const status=relevance(ref,json(bundle).receipt);
+      // Check the original spelling before rounding can turn a partial span
+      // into a complete one. Verification and relevance share one snapshot.
+      const parsed=parseRequest(new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(bundle)));
+      image??=readFileSync(file('files.v5'));
+      const proof=verifyKnoloReceiptBundleV1(parsed,image);
+      if(!proof.ok || !proof.redactedCaller || proof.decision!=='allow' ||
+         proof.integrity!=='record-and-replay')throw Error();
+      const status=relevance(ref,parsed.receipt);
       if(status!=='PASS')return {status,id};
       used.push({id,query:ref.query,receiptId:proof.receiptId});
     } catch {return {status:'UNVERIFIED',id}}

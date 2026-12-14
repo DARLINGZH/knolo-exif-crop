@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {locate,cases} from './crop.mjs';
 import {inspectJPEG} from './jpeg.mjs';
@@ -187,6 +189,36 @@ test('multi-scan framing distinguishes APP1 from stuffed bytes and restart marke
   assert.deepEqual([result.width,result.height,result.orientation],[47,31,7]);
   assert.deepEqual(Buffer.concat(result.parts),photo);
   assert.throws(()=>inspectJPEG(afterFirst(other)),/AMBIGUOUS_TAG/);
+});
+test('a supplied receipt must identify one unambiguous integer byte range',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'cropproof bundle '));
+  const path=join(dir,'rule.json');
+  const text=readFileSync(new URL('evidence/tag7.json',import.meta.url),'utf8');
+  function run(bytes,ok=false){
+    assert.notEqual(bytes,text);
+    writeFileSync(path,bytes);
+    const result=spawnSync(process.execPath,['plan.mjs'],{
+      cwd:import.meta.dirname,encoding:'utf8',timeout:30000,windowsHide:true,
+      input:JSON.stringify({...seven,receipts:{tag7:path}})});
+    assert.equal(result.status,ok?0:1,result.stderr);
+    const reply=JSON.parse(result.stdout);
+    if(ok){
+      assert.equal(reply.status,'PASS');
+      assert.equal(reply.used[0].receiptId,read('tag7').receiptId);
+    }else assert.deepEqual(reply,{status:'UNVERIFIED',id:'tag7'});
+  }
+  try{
+    run(text.replace('"end": 596','"end": 5.96e2'),true);
+    run(text.replace('"end": 596','"end": 595.999999999999999999'));
+    run(text.replace('"start": 0','"start": 1e-400'));
+    run(text.replace('"end": 596','"end": 96, "end": 596'));
+    run(text.replace('"query":',String.raw`"qu\u0065ry": "cropsix", "query":`));
+    const malformed=Buffer.from(text);
+    const offset=malformed.indexOf('"files"');
+    assert.ok(offset>=0);
+    malformed[offset+1]=0xff;
+    run(malformed);
+  }finally{rmSync(dir,{recursive:true,force:true})}
 });
 test('JSON process verifies authentic receipts before returning a crop plan',()=>{
   const run=(body,status)=>{

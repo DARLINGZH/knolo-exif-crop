@@ -1,5 +1,28 @@
 # CropProof review log
 
+## 2026-12-14 · A byte boundary that rounded up
+
+The diagonal note contains 596 bytes. In a local copy of the tag 7 bundle,
+changing the end to `595.999999999999999999` still yielded PASS. The JSON
+decoder rounded the fractional value to 596 before the planner checked the
+range. A repeated end of 96 followed by 596 also passed. A consumer keeping
+the first value would have seen a short excerpt.
+
+The planner now decodes each bundle once with fatal UTF-8 errors and checks
+the JSON spelling with the same integer and unique-key rules as the request.
+It gives that object to Knolo Core 6.2.5 and uses the same object for rule
+selection. The dependency was already locked at that version. This avoids
+opening the path again between verification and the host decision. The
+separate CLI verify and cite replay remains part of `npm run check`.
+
+Run `node --test --test-name-pattern="supplied receipt" lab.test.mjs`.
+The rounded end, a nonzero start rounded to zero, repeated end, escaped
+duplicate query and invalid UTF-8 now produce UNVERIFIED without a plan.
+The equivalent spelling `5.96e2` still passes. These checks concern the
+representation of this pack's evidence. They cannot authenticate a photo
+or establish who created a receipt. OpenAI Codex implemented and tested
+the change for DARLINGZH.
+
 ## 2026-12-14 · Four corners and two downloads
 
 The previous browser test checked one interior rectangle per combination.

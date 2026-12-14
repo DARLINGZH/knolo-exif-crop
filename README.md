@@ -75,6 +75,12 @@ Pass a JSON file to [plan.mjs](plan.mjs) or write one object to standard input. 
 
 This returns `bounds=[1,1,4,3]`, `orientAfterCrop=7`, and `mirrorAfterOrientation=false`. Crop the input buffer, orient the patch, then apply any extra mirror. An optional `proposed` object checks these three fields. A refusal exits with code 1. This interface validates a plan, without reading a photograph. For coordinate math alone, import `locate` from [crop.mjs](crop.mjs).
 
+For this pack, supply UTF-8 JSON with unique keys and exact safe integers
+throughout each receipt bundle. An end of `5.96e2` means byte 596. An end of
+`595.999999999999999999` fails with `UNVERIFIED` even if your JSON reader
+rounds it to 596. Knolo Core verification and rule selection use the same
+in-memory bundle. [Reproduce the boundary checks](REVIEW.md).
+
 Supply stored width and height even for an upright buffer. Specify `pixels` as `stored` or `upright` and `mirrored` as a boolean. Coordinates are full-resolution preview edges, left and top inclusive, right and bottom exclusive. Convert scaled or letterboxed preview coordinates first.
 
 ### Local JPEG lab
