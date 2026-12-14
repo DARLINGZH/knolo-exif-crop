@@ -82,11 +82,15 @@ try {
     segment[n%2?28:29]=n;
     return Buffer.concat([plain.subarray(0,2),segment,plain.subarray(2)]);
   }
+  // Keep a synthetic marker in a JPEG comment, separate from the filename.
+  const marker=Buffer.from('fixture-comment-must-stay-local');
+  const comment=Buffer.concat([Buffer.from([255,254,0,marker.length+2]),marker]);
   for(let tag=1;tag<=8;tag++){
     const bytes=tagged(tag);
     assert.equal(inspectJPEG(bytes).orientation,tag);
     writeFileSync('.work/orientation-'+tag+'.jpg',bytes);
-    await page.locator('#file').setInputFiles({name:'private-test.jpg',mimeType:'image/jpeg',buffer:bytes});
+    const upload=Buffer.concat([bytes.subarray(0,2),comment,bytes.subarray(2)]);
+    await page.locator('#file').setInputFiles({name:'private-test.jpg',mimeType:'image/jpeg',buffer:upload});
     await page.waitForFunction(n=>document.querySelector('#origin').textContent==='JPEG · EXIF '+n,tag,{timeout:4500});
     // Browser-native AUTO orientation is an independent reference for our stripped decode.
     const native=await page.evaluate(async data=>{
@@ -102,6 +106,24 @@ try {
     writeFileSync('.work/orientation-'+tag+'.rgba',Buffer.from(pixels));
     for(const buffer of ['stored','upright'])for(const mirror of ['off','on']){
       await page.selectOption('#buffer',buffer);await page.selectOption('#mirror',mirror);
+      // Compare actual one-pixel exports to the frame already checked against
+      // the native decoder. Mirror the reference address independently.
+      const corners=await page.evaluate(()=>{
+        const fields=document.querySelectorAll('#coords input');
+        const {width:w,height:h}=document.querySelector('#screen');
+        const out=document.querySelector('#out');
+        return [[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>{
+          [x,y,x+1,y+1].forEach((v,i)=>fields[i].value=v);
+          fields[3].dispatchEvent(new Event('change'));
+          if(document.querySelector('#status').textContent!=='PASS' ||
+             out.width!==1 || out.height!==1)throw Error('Expected a one-pixel crop');
+          return {w,x,y,rgba:Array.from(out.getContext('2d').getImageData(0,0,1,1).data)};
+        });
+      });
+      for(const {w,x,y,rgba} of corners){
+        const offset=4*(y*w+(mirror==='on'?w-1-x:x));
+        assert.deepEqual(rgba,pixels.slice(offset,offset+4),[tag,buffer,mirror,x,y].join('/'));
+      }
       await page.evaluate(()=>{
         const fields=document.querySelectorAll('#coords input');
         [1,3,21,26].forEach((n,i)=>fields[i].value=n);fields[3].dispatchEvent(new Event('change'));
@@ -110,10 +132,15 @@ try {
       assert.deepEqual(await page.locator('#out').evaluate(c=>[c.width,c.height]),[20,23]);
     }
   }
+  console.log('PASS: 128 single-pixel corners against the native frame.');
   for (const id of ['save','report']){
     const download=page.waitForEvent('download');
     await page.locator('#'+id).click();
-    const data=readFileSync(await (await download).path());
+    const exported=await download;
+    assert.equal(exported.suggestedFilename(),id==='save'?'cropproof.png':'cropproof.json');
+    const data=readFileSync(await exported.path());
+    assert(!data.includes(marker));
+    assert(!data.includes(Buffer.from('private-test.jpg')));
     if(id==='save'){
       assert.equal(data.readUInt32BE(0),0x89504e47);
       assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[20,23]);

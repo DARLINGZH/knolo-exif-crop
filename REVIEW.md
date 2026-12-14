@@ -1,5 +1,25 @@
 # CropProof review log
 
+## 2026-12-14 · Four corners and two downloads
+
+The previous browser test checked one interior rectangle per combination.
+An off-by-one at the last row or column can pass that test. We now crop
+one pixel from each corner for eight EXIF tags, two input buffers and both
+mirror settings. Each RGBA value is compared with the corresponding pixel
+of a frame checked against the browser's native JPEG orientation. The test
+reflects the reference column itself, independently of the crop planner.
+
+The upload includes a synthetic JPEG comment. Both downloaded files must
+omit the comment marker and the source filename and use fixed output names.
+This sample checks for accidental metadata carryover. It cannot hide
+identifying details visible in the pixels themselves.
+
+Run `node browser.test.mjs` with Playwright and Edge, then
+`./windows-check.ps1` on Windows. All 128 corners and both download checks
+passed locally. The eight decoded frames had zero maximum channel difference
+against System.Drawing. No viewer, receipt or image pin changed. OpenAI Codex
+prepared and tested these cases for DARLINGZH.
+
 ## 2026-12-14 · Two reports, one misleading success
 
 At `b6c4903`, running `node audit.mjs examples/report-ok.json examples/report-reversed.json`

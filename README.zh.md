@@ -64,6 +64,8 @@ node plan.mjs examples/seven.json
 
 安装 Edge 和 Playwright 后运行 `node browser.test.mjs`。如果 Playwright 不在模块搜索路径，可将 `CROP_PLAYWRIGHT` 指向已安装的 Playwright 模块目录。测试在本机生成 8 个合成 JPEG，验证方向、32 个裁剪组合、拖放、导出、手机和桌面布局。在 Windows PowerShell 中继续执行 `./windows-check.ps1`，使用 System.Drawing 独立解码，允许每个通道最多 4 级舍入差异。
 
+浏览器测试还会在每个组合的四个角各裁剪一个像素，共检查 128 次，并核实下载的 JSON 和 PNG 没有携带样本中的 JPEG 注释标记或源文件名。照片画面本身仍可能包含可识别的信息。
+
 [指纹与完整说明](README.md) · [Apache-2.0](LICENSE) · [Knolo 挑战 #294](https://github.com/HiveForensics-AI/knolo-core/issues/294)
 
 DARLINGZH 是负责投稿的真人参赛者。OpenAI Codex 受其委托制作和测试了知识笔记、代码、插图与合成样例。知识包不包含私人照片、对话、技能或记忆。
