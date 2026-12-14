@@ -12,6 +12,33 @@ const proof=id=>rows.find(row=>row.id===id);
 const read=id=>json('evidence/'+id+'.json').receipt;
 const seven=json('examples/seven.json');
 const raw=['ABCDE','FGHIJ','KLMNO'].map(s=>[...s]);
+test('a viewer report cannot become a fresh plan or erase a failure',()=>{
+  const good=json('examples/report-ok.json'), bad=json('examples/report-reversed.json');
+  function check(report,status,file='audit.mjs') {
+    const child=spawnSync(process.execPath,[file],{input:JSON.stringify(report),encoding:'utf8',
+      cwd:import.meta.dirname,timeout:60000,windowsHide:true});
+    assert.equal(child.status,status==='CONSISTENT'?0:1,child.stderr);
+    const result=JSON.parse(child.stdout);
+    assert.equal(result.status,status);
+    if(file==='audit.mjs')assert.equal(result.pixelsVerified,false);
+    return result;
+  }
+  for(const report of [good,bad])check(report,'INVALID_INPUT','plan.mjs');
+  assert.equal(check(good,'CONSISTENT').viewerStatus,'PASS');
+  assert.equal(check(bad,'BLOCKED').viewerStatus,'WRONG_ORDER');
+  check({...bad,status:'PASS'},'DECISION_MISMATCH');
+  check({...bad,differentPixels:1},'COUNT_MISMATCH');
+  check({...bad,differentPixels:0,status:'PASS'},'DECISION_MISMATCH');
+  check({...good,comparedPixels:1},'COUNT_MISMATCH');
+  check({...good,plan:{...good.plan,orientAfterCrop:6}},'PLAN_MISMATCH');
+  check({...good,recordedRules:good.recordedRules.toReversed()},'EVIDENCE_MISMATCH');
+  check({...good,recordedRules:good.recordedRules.slice(0,1)},'EVIDENCE_MISMATCH');
+  const altered=structuredClone(good);
+  altered.recordedRules[0].cite.bundleSha256='sha256-'+'0'.repeat(64);
+  check(altered,'EVIDENCE_MISMATCH');
+  check({...good,receipts:{}},'INVALID_REPORT');
+  check(seven,'INVALID_REPORT');
+});
 test('15 receipt plans and eight directions, including shared documents',()=>{
   assert.equal(rows.length,15);
   for(const r of requests){
@@ -93,4 +120,9 @@ test('JSON process verifies authentic receipts before returning a crop plan',()=
     run({...seven,receipts:{tag7:'evidence/'+id+'.json'}},status);
   run({input:{...seven.input,mirrored:undefined}},'NEED_CONTEXT');
   run({input:{...seven.input,orientation:9}},'INVALID_INPUT');
+  for(const extra of [{status:'WRONG_ORDER'},{plan:seven.proposed},{recordedRules:[]},
+    {proposd:seven.proposed},{receipts:[]},{receipts:false},{receipts:{tag7:1}},
+    {proposed:{...seven.proposed,reverseRows:true}},{input:{...seven.input,mirror:true}}])
+    run({...seven,...extra},'INVALID_INPUT');
+  run({...seven,proposed:{...seven.proposed,display:[5,3]}},'WRONG_DISPLAY');
 });

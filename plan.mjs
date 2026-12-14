@@ -8,7 +8,16 @@ const root=import.meta.dirname;
 const file=name=>resolve(root,'evidence',name);
 const json=path=>JSON.parse(readFileSync(path,'utf8'));
 const references=json(file('verification.json'));
-function check({input,receipts={},proposed}) {
+const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);
+const only=(x,fields)=>object(x) && Object.keys(x).every(k=>fields.includes(k));
+function check(request) {
+  // A report includes input too. Never reinterpret it as a fresh request.
+  if(!only(request,['input','receipts','proposed']))return {status:'INVALID_INPUT'};
+  const {input,receipts={},proposed}=request;
+  if(!only(input,['orientation','pixels','mirrored','width','height','crop']) ||
+     !object(receipts) || !Object.values(receipts).every(v=>typeof v==='string' && v.trim()) ||
+     (proposed!==undefined && !only(proposed,['bounds','orientAfterCrop','mirrorAfterOrientation','display'])))
+    return {status:'INVALID_INPUT'};
   if(input?.orientation==null || input.pixels==null || input.mirrored==null)
     return {status:'NEED_CONTEXT'};
   const plan=locate(input);
@@ -30,11 +39,13 @@ function check({input,receipts={},proposed}) {
     } catch {return {status:'UNVERIFIED',id}}
   }
   if(proposed!==undefined){
+    if(proposed.display!==undefined && JSON.stringify(plan.display)!==JSON.stringify(proposed.display))
+      return {status:'WRONG_DISPLAY'};
     if(JSON.stringify(plan.bounds)!==JSON.stringify(proposed?.bounds))return {status:'WRONG_BOUNDS'};
     if(plan.orientAfterCrop!==proposed.orientAfterCrop ||
       plan.mirrorAfterOrientation!==proposed.mirrorAfterOrientation)return {status:'WRONG_TRANSFORM'};
   }
-  return {status:'PASS',plan,used};
+  return {status:'PASS',scope:'plan-only',plan,used};
 }
 let result;
 try { result=check(JSON.parse(readFileSync(process.argv[2]||0,'utf8').replace(/^\uFEFF/,''))) }

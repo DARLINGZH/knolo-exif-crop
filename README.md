@@ -43,6 +43,22 @@ node node_modules/@knolo/cli/bin/knolo.mjs receipt verify evidence/tag7.json --p
 node node_modules/@knolo/cli/bin/knolo.mjs receipt cite evidence/tag7.json --pack evidence/files.v5
 ```
 
+### Recheck a JSON export
+
+The [normal](examples/report-ok.json) and [reversed](examples/report-reversed.json) reports share a plan and the same two verified rules. The second records 141,542 pixel differences out of 153,600 in the captured illustration. Try each command separately after installing dependencies.
+
+```sh
+node audit.mjs examples/report-ok.json
+node audit.mjs examples/report-reversed.json
+node plan.mjs examples/report-reversed.json
+```
+
+1. `CONSISTENT` (exit 0) means the reported decision agrees with the plan, recorded counts and locally verified rule bundles.
+2. `BLOCKED` (exit 1) preserves the viewer's `WRONG_ORDER`. Change only the saved status to `PASS` to get `DECISION_MISMATCH`.
+3. `INVALID_INPUT` (exit 1) prevents the planning command from silently discarding the evidence. It accepts only `input`, optional `receipts` and optional `proposed`.
+
+Use `node audit.mjs cropproof.json` with this revision's viewer. The audit recomputes the plan, selects local bundles independently of report paths, checks CLI verification and citation digests, and compares every rule in order. It trusts the checked-out evidence and code. Reports are unsigned and omit photos. A consistent rewrite can escape detection. Only the viewer compares actual pixels. See the [review log](REVIEW.md).
+
 ### Use it in a host
 
 Pass a JSON file to [plan.mjs](plan.mjs) or write one object to standard input. Use trusted local files. The repository’s report and pinned image are the reference. A caller may substitute a local bundle by rule ID. Try adding `"receipts":{"tag7":"evidence/raw7.json"}` or `"receipts":{"tag7":"evidence/short7.json"}` at the top level of [the example](examples/seven.json). Paths resolve from your working directory.

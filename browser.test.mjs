@@ -1,5 +1,6 @@
 // Optional integration test. Use installed Playwright with a fresh, isolated browser.
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { inspectJPEG } from './jpeg.mjs';
@@ -20,6 +21,22 @@ try {
     await page.locator('nav button').nth(i%4).click();
     assert.equal(await status(),want);
     assert.equal(await page.locator('#save').isEnabled(),want==='PASS');
+    if(i<4){
+      const download=page.waitForEvent('download');
+      await page.locator('#report').click();
+      const input=readFileSync(await (await download).path(),'utf8');
+      assert.equal(JSON.parse(input).status,want);
+      const run=file=>{
+        const child=spawnSync(process.execPath,[file],{input,encoding:'utf8',timeout:60000,windowsHide:true});
+        return [child.status,JSON.parse(child.stdout)];
+      };
+      assert.deepEqual(run('plan.mjs'),[1,{status:'INVALID_INPUT'}]);
+      const [code,answer]=run('audit.mjs');
+      assert.equal(code,i===0?0:1,JSON.stringify(answer));
+      assert.equal(answer.viewerStatus,want);
+      assert.equal(answer.pixelsVerified,false);
+      writeFileSync('.work/report-'+i+'.json',input);
+    }
     if(i===3)await page.screenshot({path:'.work/fault.png',fullPage:true});
   }
   await page.locator('#lang').click();
@@ -106,8 +123,25 @@ try {
   assert.equal(await status(),'NEED_CONTEXT');
   await page.selectOption('#orientation','1');
   assert.equal(await status(),'PASS');
+  // Delay reading a second image. Neither the old PNG nor its report should
+  // remain available during a load, even across a language switch.
+  await page.evaluate(()=>{
+    const original=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=function(){
+      return new Promise(resolve=>{window.resumeRead=()=>resolve(original.call(this))});
+    };
+  });
   await page.locator('#file').setInputFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from([1,2,3])});
+  await page.waitForFunction(()=>typeof window.resumeRead==='function');
+  for(let i=0;i<2;i++){
+    await page.locator('#lang').click();
+    assert(await page.locator('#save').isDisabled());
+    assert(await page.locator('#report').isDisabled());
+  }
+  await page.evaluate(()=>window.resumeRead());
   await page.waitForFunction(()=>!document.querySelector('#error').hidden && document.querySelector('#error').textContent.includes('JPEG，'),null,{timeout:4000});
   assert.deepEqual(errors,[]);
+  assert(await page.locator('#save').isEnabled());
+  console.log('PASS: 4 downloaded reports checked by both CLIs, pending load blocks stale exports.');
   console.log('PASS: desktop, mobile, crop drag, file drop, 4 scenarios, 8 native JPEG comparisons, 32 buffer/mirror crops, missing and corrupt inputs, PNG and JSON exports, no HTTP requests.');
 } finally {await browser.close()}

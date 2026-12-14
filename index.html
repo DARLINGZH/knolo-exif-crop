@@ -309,7 +309,7 @@ function landscape(){
   return draw(canvas(1,1),c,7);
 }
 const sourceImage=landscape(), screen=el('screen'), ref=el('ref'), out=el('out');
-let raw=sourceImage, nativeTag=7, mode=0, crop=[0,160,320,640], report, anchor, requestId=0;
+let raw=sourceImage, nativeTag=7, mode=0, crop=[0,160,320,640], report, anchor, requestId=0, loading=false;
 const controls=['orientation','buffer','mirror'];
 const buttons=Array.from(el('modes').children);
 const coords=Array.from({length:4},(_,i)=>{
@@ -349,7 +349,7 @@ function render(){
   const setStatus=status=>{
     write('status',status);write('why',t(status));
     el('verdict').classList.toggle('fail',status!=='PASS');
-    el('save').disabled=status!=='PASS';
+    el('save').disabled=loading||status!=='PASS';
   };
   el('selection').hidden=true;
   for(const id of ['receipt','rule','range','pixel','box','bounds','transform']){
@@ -389,12 +389,12 @@ function render(){
   write('pixel',(wrong||ref.width*ref.height).toLocaleString()+' '+t(wrong?'diff':'same'));
   for(const [id,bad] of [['rule',rule==='WRONG_RULE'],['range',rule==='INCOMPLETE'],['pixel',wrong>0||mode===3]])
     el(id).parentElement.classList.toggle('bad',bad);
-  report={status,source:raw===sourceImage?'illustration':'jpeg',fileTag:nativeTag,override:tag!==nativeTag,
+  report={format:'cropproof-report-v1',status,source:raw===sourceImage?'illustration':'jpeg',fileTag:nativeTag,override:tag!==nativeTag,
     injectedFault:['none','raw query','limited excerpt','reverse rows'][mode],input,plan,
     comparedPixels:ref.width*ref.height,differentPixels:wrong,recordedRules:rows.map((row,i)=>({
       expected:ids[i],id:row.id,query:row.query,terms:row.terms,source:row.note,bytes:row.bytes,
       range:row.range,decision:statuses[i],verify:row.verify,cite:row.cite}))};
-  el('report').disabled=false;write('trace',JSON.stringify(report,null,2));
+  el('report').disabled=loading;write('trace',JSON.stringify(report,null,2));
 }
 function fitCrop(){
   const [w,h]=frame(raw.width,raw.height,Number(el('orientation').value)||1);
@@ -456,10 +456,12 @@ function reset(next,tag){
   el('orientation').value=String(tag||0);el('buffer').value='stored';el('mirror').value='off';
   fitCrop();setMode(0);
 }
-el('reset').onclick=()=>{requestId++;el('error').hidden=true;reset(sourceImage,7)};
+el('reset').onclick=()=>{requestId++;loading=false;el('error').hidden=true;reset(sourceImage,7)};
 async function openFile(file){
   if(!file)return;
   const n=++requestId;
+  loading=true;
+  el('report').disabled=el('save').disabled=true;
   const error=el('error');error.hidden=false;error.textContent=t('wait');
   try{
     if(file.size>32*1024*1024)throw Error();
@@ -470,9 +472,9 @@ async function openFile(file){
       if(bitmap.width!==meta.width||bitmap.height!==meta.height)throw Error();
       const stored=canvas(bitmap.width,bitmap.height);
       ctx(stored).drawImage(bitmap,0,0);
-      reset(stored,meta.orientation);error.hidden=true;
+      loading=false;reset(stored,meta.orientation);error.hidden=true;
     }finally{bitmap.close()}
-  }catch{if(n===requestId)error.textContent=t('ERROR')}
+  }catch{if(n===requestId){loading=false;error.textContent=t('ERROR');render()}}
 }
 el('open').onclick=()=>el('file').click();
 el('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};

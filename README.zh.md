@@ -42,6 +42,18 @@ node plan.mjs examples/seven.json
 
 例子的输出区域为 `[1,1,4,3]`。先在输入缓冲区裁剪，再按方向 7 变换，最后按需要执行额外镜像。将示例顶层的 `proposed.orientAfterCrop` 改成 6 可以测试错误变换。在顶层加入 `"receipts":{"tag7":"evidence/short7.json"}` 可重放证据不完整的情况。回执的相对路径从当前工作目录解析。
 
+### 复核导出的 JSON 报告
+
+[正常报告](examples/report-ok.json)和[倒序报告](examples/report-reversed.json)的裁剪方案和两份规则回执相同。后者在示例图的 153,600 个像素中记录了 141,542 个差异。安装依赖后分别执行下列命令。
+
+| 命令 | 预期结果 |
+|---|---|
+| `node audit.mjs examples/report-ok.json` | `CONSISTENT`，退出码 0，表示记录内部一致 |
+| `node audit.mjs examples/report-reversed.json` | `BLOCKED`，退出码 1，保留原先的 `WRONG_ORDER` 判定 |
+| `node plan.mjs examples/report-reversed.json` | `INVALID_INPUT`，退出码 1，禁止将报告误当成新请求 |
+
+把倒序报告的状态单独改成 `PASS` 会得到 `DECISION_MISMATCH`。可用 `node audit.mjs cropproof.json` 复核本版页面导出的文件。程序根据输入重新计算方案，自行选择本地回执并核对验证结果、引用摘要、规则顺序和差异计数。报告不含原图，也没有签名。若有人把所有相关字段一并改写为自洽的内容，程序可能无法识别。只有页面实际比较了像素。详见[审查记录](REVIEW.md)。
+
 ### 可选浏览器和 Windows 测试
 
 安装 Edge 和 Playwright 后运行 `node browser.test.mjs`。如果 Playwright 不在模块搜索路径，可将 `CROP_PLAYWRIGHT` 指向已安装的 Playwright 模块目录。测试在本机生成 8 个合成 JPEG，验证方向、32 个裁剪组合、拖放、导出、手机和桌面布局。在 Windows PowerShell 中继续执行 `./windows-check.ps1`，使用 System.Drawing 独立解码，允许每个通道最多 4 级舍入差异。
