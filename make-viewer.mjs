@@ -7,7 +7,7 @@ const records=JSON.parse(read('evidence/verification.json')).map(row=>{
   const {returned,hitCount,match,query,stateRoot,byteSha256}=r;
   return {...row,receipt:{returned,hitCount,match,query,stateRoot,byteSha256}};
 });
-const code=['crop.mjs','rules.mjs','jpeg.mjs'].map(f=>read(f)
+const code=['crop.mjs','rules.mjs','jpeg.mjs','exact.mjs'].map(f=>read(f)
   .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
 const html=read('viewer.template.html').replace('/*CODE*/',()=>code)
   .replace('/*RECORDS*/',()=>JSON.stringify(records).replaceAll('<','\\u003c'))

@@ -61,6 +61,8 @@ Use `node audit.mjs cropproof.json` with this revision's viewer. The audit recom
 
 ### Use it in a host
 
+Send UTF-8 JSON with one occurrence of each key. Both commands require exact safe integers for numeric fields. For example, `70e-1` is exactly 7, but `6.99999999999999999` must never select the tag 7 rule. The viewer applies this check to typed crop edges too. Validate before converting the inputs to floating point. A caller that already rounded a fraction or overwrote a duplicate key cannot recover that information by serializing again.
+
 Pass a JSON file to [plan.mjs](plan.mjs) or write one object to standard input. Use trusted local files. The repository’s report and pinned image are the reference. A caller may substitute a local bundle by rule ID. Try adding `"receipts":{"tag7":"evidence/raw7.json"}` or `"receipts":{"tag7":"evidence/short7.json"}` at the top level of [the example](examples/seven.json). Paths resolve from your working directory.
 
 ```json

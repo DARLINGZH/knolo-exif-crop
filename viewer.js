@@ -78,7 +78,7 @@ const controls=['orientation','buffer','mirror'];
 const buttons=Array.from(el('modes').children);
 const coords=Array.from({length:4},(_,i)=>{
   const field=document.createElement('input');field.type='number';field.min='0';field.step='1';
-  field.onchange=()=>{crop=coords.map(f=>f.valueAsNumber);render()};
+  field.onchange=()=>{crop=coords.map(f=>exactInteger(f.value)?f.valueAsNumber:NaN);render()};
   el('coords').append(field);return field;
 });
 function layout(){
@@ -229,7 +229,9 @@ async function openFile(file){
   const error=el('error');error.hidden=false;error.textContent=t('wait');
   try{
     if(file.size>32*1024*1024)throw Error();
-    const meta=inspectJPEG(await file.arrayBuffer());
+    const bytes=await file.arrayBuffer();
+    if(n!==requestId)return;
+    const meta=inspectJPEG(bytes);
     const bitmap=await createImageBitmap(new Blob(meta.parts,{type:'image/jpeg'}));
     try{
       if(n!==requestId)return;

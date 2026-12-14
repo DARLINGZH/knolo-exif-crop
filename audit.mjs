@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { locate } from './crop.mjs';
 import { required, relevance } from './rules.mjs';
+import { readRequest } from './request-json.mjs';
 
 const root=import.meta.dirname;
 const path=name=>resolve(root,'evidence',name);
@@ -70,7 +71,7 @@ function audit(r) {
 }
 
 let answer;
-try {answer=audit(read(process.argv[2]||0))}
+try {answer=audit(readRequest(process.argv[2]||0))}
 catch {answer=result('INVALID_REPORT')}
 console.log(JSON.stringify(answer,null,2));
 if(answer.status!=='CONSISTENT')process.exitCode=1;

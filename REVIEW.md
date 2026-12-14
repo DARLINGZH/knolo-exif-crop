@@ -1,5 +1,15 @@
 # CropProof review log
 
+## 2026-12-14 · Which number selected this rule?
+
+At `dd258b4`, the planner accepted the raw orientation `6.99999999999999999` as 7 and the edge `1.0000000000000000001` as 1. Edge also accepted that fractional coordinate. In a normal report, replacing a zero difference count with `1e-400` still yielded `CONSISTENT`. All three conversions lost information before validation. The two CLIs also accepted duplicate orientation or status fields by silently retaining the last value.
+
+The planner and report auditor now reject repeated keys, including escaped equivalents, and check original numeric tokens for exact integer values. The viewer shares the integer check. Exact forms such as `10e-1` remain valid. This works on the supplied text and cannot undo a prior conversion by another application. It does not change the five notes or the V5 pin.
+
+Run `node --test --test-name-pattern="raw JSON" lab.test.mjs` for all five CLI regressions plus exact decimal, exponent and string controls. The optional browser test checks both typed edges and two overlapping reads completed out of order, with and without a reset. A superseded read now exits before decoding. On Windows, the six previously accepted cases were rejected after the change. The asynchronous cases preserved the newer selection or reset, and all eight synthetic JPEGs still matched System.Drawing.
+
+Review context includes [Cutphase](https://github.com/oufei0508/cutphase/blob/83f705f9306b2d78b398a7d87db65834c1e09a20/phase.test.mjs), [Go map replay](https://github.com/zhelimeiyouren111/knolo-map-replay) and the upstream [boolean validation review](https://github.com/HiveForensics-AI/knolo-core/pull/621). The fixes and fixtures are local to CropProof, produced and tested by OpenAI Codex for DARLINGZH.
+
 ## 2026-12-14 · Can a failed export turn green?
 
 [Challenge rules](https://github.com/HiveForensics-AI/knolo-core/issues/294) · [Maintainer clarification](https://github.com/HiveForensics-AI/knolo-core/issues/294#issuecomment-7480483243) · [Original entry](https://github.com/HiveForensics-AI/knolo-core/issues/294#issuecomment-7658340389)

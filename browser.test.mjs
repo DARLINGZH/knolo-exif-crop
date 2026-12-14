@@ -16,6 +16,16 @@ try {
   await page.goto(new URL('index.html',import.meta.url).href);
   const status=()=>page.locator('#status').textContent();
   assert.equal(await status(),'PASS',errors.join(' '));
+  const left=page.locator('#coords input').first();
+  await left.fill('1.0000000000000000001');
+  await left.press('Tab');
+  assert.equal(await status(),'INVALID_INPUT','Reject a fraction even when binary64 rounds to 1');
+  assert(await page.locator('#save').isDisabled());
+  assert(await page.locator('#report').isDisabled());
+  await left.fill('10e-1');
+  await left.press('Tab');
+  assert.equal(await status(),'PASS');
+  await page.locator('#reset').click();
   await page.screenshot({path:'.work/desktop.png',fullPage:true});
   for (const [i,want] of ['PASS','WRONG_RULE','INCOMPLETE','WRONG_ORDER','PASS'].entries()) {
     await page.locator('nav button').nth(i%4).click();
@@ -142,6 +152,29 @@ try {
   await page.waitForFunction(()=>!document.querySelector('#error').hidden && document.querySelector('#error').textContent.includes('JPEG，'),null,{timeout:4000});
   assert.deepEqual(errors,[]);
   assert(await page.locator('#save').isEnabled());
+  // A newer selection or reset wins even if an older read finishes last.
+  for(const reset of [false,true]){
+    await page.evaluate(async ({first,second,reset})=>{
+      const file=data=>new File([new Uint8Array(data)],'fixture.jpg',{type:'image/jpeg'});
+      const start=data=>{
+        const f=file(data);
+        let release;
+        f.arrayBuffer=()=>new Promise(resolve=>{release=()=>resolve(new Uint8Array(data).buffer)});
+        const pending=openFile(f);
+        return async()=>{release();await pending};
+      };
+      const earlier=start(first);
+      const later=start(second);
+      if(reset)document.getElementById('reset').click();
+      await later();
+      await earlier();
+    },{first:[...tagged(2)],second:[...tagged(5)],reset});
+    assert.equal(await page.locator('#orientation').inputValue(),reset?'7':'5');
+    assert.equal(await status(),'PASS');
+    assert(await page.locator('#report').isEnabled());
+    assert(await page.locator('#error').isHidden());
+  }
+  assert.deepEqual(errors,[]);
   console.log('PASS: 4 downloaded reports checked by both CLIs, pending load blocks stale exports.');
   console.log('PASS: desktop, mobile, crop drag, file drop, 4 scenarios, 8 native JPEG comparisons, 32 buffer/mirror crops, missing and corrupt inputs, PNG and JSON exports, no HTTP requests.');
 } finally {await browser.close()}

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {locate,cases} from './crop.mjs';
 import {inspectJPEG} from './jpeg.mjs';
+import {parseRequest} from './request-json.mjs';
 import {requests,required,relevance,replayGrid} from './rules.mjs';
 
 const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
@@ -11,6 +12,34 @@ const rows=json('evidence/verification.json');
 const proof=id=>rows.find(row=>row.id===id);
 const read=id=>json('evidence/'+id+'.json').receipt;
 const seven=json('examples/seven.json');
+test('raw JSON preserves exact integer intent and unique object members',()=>{
+  for(const s of ['1.00000000000000001','6.99999999999999999','1e-400','-1e-400',
+    '9007199254740991.1','9007199254740992','1e9999','0.001','3.5'])
+    assert.throws(()=>parseRequest('['+s+']'),/exact safe integer/);
+  for(const s of ['7.00','70e-1','0.07E+2','0e-400','9007199254740991','-90071992547409910e-1'])
+    assert.deepEqual(parseRequest('['+s+']'),[Number(s)]);
+  for(const s of ['{"a":0,"a":1}','[{"a":0,"\\u0061":0}]','{"b":{"x":0},"b":{}}'])
+    assert.throws(()=>parseRequest(s),/Repeated/);
+  const literals=[{x:'"count":1e-400',path:'C:\\sample:dir\\input'}, {x:'0.1'}, {'a:b':'\\":'}];
+  assert.deepEqual(parseRequest(JSON.stringify(literals)),literals);
+  // Send raw bytes to both entry points. JSON.stringify would erase the bug.
+  const req=JSON.stringify(seven);
+  const report=JSON.stringify(json('examples/report-ok.json'));
+  for(const [file,body,from,to] of [
+    ['plan',req,'"orientation":7','"orientation":6.99999999999999999'],
+    ['plan',req,'"orientation":7','"orientation":6,"orientati\\u006fn":7'],
+    ['plan',req,'[0,1,2,4]','[0,1.0000000000000000001,2,4]'],
+    ['audit',report,'"differentPixels":0','"differentPixels":1e-400'],
+    ['audit',report,'"status":','"status":"WRONG_ORDER","status":']
+  ]){
+    const input=body.replace(from,to);
+    assert.notEqual(input,body);
+    const proc=spawnSync(process.execPath,[file+'.mjs'],{input,encoding:'utf8',
+      cwd:import.meta.dirname,timeout:15000,windowsHide:true});
+    assert.equal(proc.status,1,proc.stderr);
+    assert.equal(JSON.parse(proc.stdout).status,file==='plan'?'INVALID_INPUT':'INVALID_REPORT');
+  }
+});
 const raw=['ABCDE','FGHIJ','KLMNO'].map(s=>[...s]);
 test('a viewer report cannot become a fresh plan or erase a failure',()=>{
   const good=json('examples/report-ok.json'), bad=json('examples/report-reversed.json');

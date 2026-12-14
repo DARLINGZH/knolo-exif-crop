@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {locate} from './crop.mjs';
 import {required,relevance} from './rules.mjs';
+import {readRequest} from './request-json.mjs';
 
 const root=import.meta.dirname;
 const file=name=>resolve(root,'evidence',name);
@@ -48,7 +49,7 @@ function check(request) {
   return {status:'PASS',scope:'plan-only',plan,used};
 }
 let result;
-try { result=check(JSON.parse(readFileSync(process.argv[2]||0,'utf8').replace(/^\uFEFF/,''))) }
+try { result=check(readRequest(process.argv[2]||0)) }
 catch {result={status:'INVALID_INPUT'}}
 console.log(JSON.stringify(result,null,2));
 if(result.status!=='PASS')process.exitCode=1;
