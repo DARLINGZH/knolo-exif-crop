@@ -120,8 +120,46 @@ try {
     }else{
       assert.equal(JSON.parse(data).status,'PASS');
       assert(!/private-test|data:image|GPS/i.test(data.toString()));
+      const checked=spawnSync(process.execPath,['audit.mjs'],{input:data,encoding:'utf8',windowsHide:true,timeout:60000});
+      assert.equal(checked.status,0,checked.stdout);
+      const audited=JSON.parse(checked.stdout);
+      assert.deepEqual(audited.checked,['tag8','edges','mirror','decoder']);
+      assert.equal(audited.pixelsVerified,false);
     }
   }
+  // Both late APP1 tags are inside the first image, before its end marker.
+  const late=n=>Buffer.concat([tagged(7).subarray(0,-2),tagged(n).subarray(2,38),plain.subarray(-2)]);
+  const openFixture=async bytes=>page.evaluate(async data=>{
+    await openFile(new File([new Uint8Array(data)],'generated.jpg',{type:'image/jpeg'}));
+    return [document.getElementById('error').hidden,document.getElementById('orientation').value];
+  },[...bytes]);
+  const previous=await page.locator('#screen').evaluate(c=>c.toDataURL());
+  assert.deepEqual(await openFixture(late(6)),[false,'8']);
+  assert.deepEqual(await openFixture(tagged(7).subarray(0,-2)),[false,'8']);
+  assert.equal(await page.locator('#screen').evaluate(c=>c.toDataURL()),previous);
+  assert.deepEqual(await openFixture(late(7)),[true,'7']);
+  assert.equal(await status(),'PASS');
+  assert.deepEqual(Buffer.concat(inspectJPEG(late(7)).parts),plain);
+  const gradient=readFileSync('examples/gradient-progressive.jpg');
+  const sos=Buffer.from([255,218]);
+  const at=gradient.indexOf(sos,gradient.indexOf(sos)+2);
+  assert(at>0);
+  const progressive=tag=>Buffer.concat([gradient.subarray(0,2),tagged(7).subarray(2,38),
+    gradient.subarray(2,at),tagged(tag).subarray(2,38),gradient.subarray(at)]);
+  assert.deepEqual(await openFixture(progressive(6)),[false,'7']);
+  assert.deepEqual(await openFixture(progressive(7)),[true,'7']);
+  assert.equal(await status(),'PASS');
+  const clean=Buffer.concat([gradient.subarray(0,2),tagged(7).subarray(2,38),gradient.subarray(2)]);
+  const reference=await page.evaluate(async bytes=>{
+    const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/jpeg'}));
+    const c=document.createElement('canvas');
+    c.width=bitmap.width;c.height=bitmap.height;
+    c.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+    return c.toDataURL();
+  },[...clean]);
+  assert.equal(await page.locator('#screen').evaluate(c=>c.toDataURL()),reference);
+  console.log('PASS: progressive gradient, between-scan tags and native decode.');
+  console.log('PASS: late APP1 conflict, identical late tag, missing EOI, JPEG report with four rules.');
   await page.evaluate(async data=>{
     const transfer=new DataTransfer();
     transfer.items.add(new File([new Uint8Array(data)],'no-tag.jpg',{type:'image/jpeg'}));

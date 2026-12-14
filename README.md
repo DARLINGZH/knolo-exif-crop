@@ -75,6 +75,8 @@ Supply stored width and height even for an upright buffer. Specify `pixels` as `
 
 ### Local JPEG lab
 
+Try the [47 × 31 progressive gradient](examples/gradient-progressive.jpg). It has ten scans and no EXIF. The viewer waits for a manual orientation. The parser inspects APP1 across scans, rejects disagreeing primary EXIF tags or a missing end marker and stops at the end of the first image. It ignores trailing images, XMP and thumbnail orientation. This framing check leaves entropy decoding to the browser. On failure the previous image stays on screen.
+
 Drop a JPEG onto the viewer or open it from disk. Drag a new rectangle or edit the four edge values. The viewer reads the primary TIFF orientation, strips APP1 segments from a temporary decode copy and applies the selected transform explicitly. Manual tag changes are simulations. The decoder selector models which buffer the cropper receives. Missing orientation requires an explicit choice. Conflicting orientation values are rejected. Supported files are common baseline or progressive JPEGs up to 32 MiB, 16 MP and 8192 pixels per side.
 
 The page replays the recorded rule checks and compares the current pixels locally. It does not start a live MCP server. PNG export is enabled only on success. The JSON report omits filenames, JPEG metadata other than orientation and dimensions, and image pixels. The page has no external assets or network API access. The supplied illustration is drawn in code.

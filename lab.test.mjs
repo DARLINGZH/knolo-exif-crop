@@ -127,10 +127,46 @@ test('JPEG headers, endian order, missing, conflicting, oversize, truncated and 
   for(const n of [0,9])assert.throws(()=>parse(app(n,true)));
   const shifted=app(6,true);shifted.writeUInt32LE(0x7fffffff,14);
   assert.throws(()=>parse(shifted));
-  const big=end.slice();big.writeUInt16BE(6000,5);big.writeUInt16BE(6000,7);
+  const big=Buffer.from(end);big.writeUInt16BE(6000,5);big.writeUInt16BE(6000,7);
   assert.throws(()=>inspectJPEG(Buffer.concat([head,big])),/SIZE_LIMIT/);
   const jpeg=Buffer.concat([head,app(7,true),end]);
-  for(let i=0;i<jpeg.length-3;i++)assert.throws(()=>inspectJPEG(jpeg.subarray(0,i)));
+  assert.equal(inspectJPEG(jpeg).orientation,7);
+  for(let i=0;i<jpeg.length;i++)assert.throws(()=>inspectJPEG(jpeg.subarray(0,i)),/INVALID_JPEG/);
+  const beforeEnd=jpeg.subarray(0,-2), eoi=jpeg.subarray(-2);
+  assert.throws(()=>inspectJPEG(Buffer.concat([beforeEnd,app(6,false),eoi])),/AMBIGUOUS_TAG/);
+  const agree=inspectJPEG(Buffer.concat([beforeEnd,app(7,false),eoi,app(6,true)]));
+  assert.equal(agree.orientation,7);
+  assert.deepEqual(Buffer.concat(agree.parts),Buffer.concat([head,end]));
+  assert.throws(()=>inspectJPEG(Buffer.concat([beforeEnd,app(7,true).subarray(0,15),eoi])));
+});
+test('multi-scan framing distinguishes APP1 from stuffed bytes and restart markers',()=>{
+  // Synthetic marker stream, not a decodable photo. Browser tests cover actual pixels.
+  const hex=s=>Buffer.from(s,'hex');
+  const frame=hex('ffd8ffc2000b080003000501011100');
+  const dc=hex('ffda0008010100000000');
+  const ac=hex('ffda0008010100013f00');
+  const data=hex('11ff00e122ffd033ffffd744ff00d9');
+  const app=hex('ffe1002245786966000049492a0008000000010012010300010000000700000000000000');
+  const other=Buffer.from(app);other[28]=6;
+  const eoi=hex('ffd9');
+  const stream=(...markers)=>Buffer.concat([frame,dc,data,...markers,ac,data,eoi]);
+  const inspected=inspectJPEG(stream(app,hex('ffe1000601020304')));
+  assert.equal(inspected.orientation,7);
+  assert.deepEqual(Buffer.concat(inspected.parts),stream());
+  assert.throws(()=>inspectJPEG(stream(app,other)),/AMBIGUOUS_TAG/);
+  assert.throws(()=>inspectJPEG(Buffer.concat([frame,dc,eoi])));
+  assert.throws(()=>inspectJPEG(Buffer.concat([frame,dc,data,hex('ff')])));
+  assert.throws(()=>inspectJPEG(Buffer.concat([frame,dc,data,hex('ffd8'),eoi])));
+  assert.throws(()=>inspectJPEG(Buffer.concat([frame,hex('ffda00080101000000')])));
+  const photo=readFileSync(new URL('examples/gradient-progressive.jpg',import.meta.url));
+  const marker=hex('ffda');
+  const second=photo.indexOf(marker,photo.indexOf(marker)+2);
+  assert(second>0);
+  const afterFirst=tag=>Buffer.concat([photo.subarray(0,2),app,photo.subarray(2,second),tag,photo.subarray(second)]);
+  const result=inspectJPEG(afterFirst(app));
+  assert.deepEqual([result.width,result.height,result.orientation],[47,31,7]);
+  assert.deepEqual(Buffer.concat(result.parts),photo);
+  assert.throws(()=>inspectJPEG(afterFirst(other)),/AMBIGUOUS_TAG/);
 });
 test('JSON process verifies authentic receipts before returning a crop plan',()=>{
   const run=(body,status)=>{

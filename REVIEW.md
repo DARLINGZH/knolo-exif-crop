@@ -1,5 +1,15 @@
 # CropProof review log
 
+## 2026-12-14 · A second orientation after the first scan
+
+At `543f0f7`, a synthetic JPEG with primary orientation 7 and a conflicting orientation 6 immediately before the end marker opened in Edge as EXIF 7 with a green PASS. The parser stopped at the first scan header, so the second APP1 reached the decoder unchecked. A missing end marker also passed the parser, although Edge refused that particular incomplete file. A test for truncated files had accidentally reused the oversized fixture's bytes through a shared Buffer slice.
+
+The parser now follows scan boundaries through the first end marker, including stuffed bytes, restart markers and progressive scans. It removes APP1 segments from the decode copy, rejects conflicting primary orientations and leaves the previous image untouched on failure. The truncation test first proves the complete input works, then requires a framing error at every shorter prefix.
+
+The [progressive fixture](examples/gradient-progressive.jpg) is an original 47 × 31 RGB gradient, with channels `5*x`, `7*y` and `2*(x+2*y)` at zero-based coordinates. It was encoded from a binary PPM using `cjpeg -progressive -restart 2B`. It has ten scans, 56 restart markers and no EXIF. Tests insert matching and conflicting tags before the second scan. The committed fixture needs no encoder for replay.
+
+Run `node --test --test-name-pattern="JPEG|multi-scan" lab.test.mjs` and the optional Edge test from the README. The two matching tags preserved the clean image bytes and the browser matched the native single-tag reference. The conflict and incomplete file were refused. A downloaded JPEG report also passed the separate audit with tag, boundary, mirror and decoder rules. The browser still handles compressed pixel decoding. The checks cover the first JPEG image and its primary EXIF orientation, excluding XMP, thumbnail orientation and any appended image. Pack and pin unchanged. OpenAI Codex prepared and tested this revision for DARLINGZH.
+
 ## 2026-12-14 · Which number selected this rule?
 
 At `dd258b4`, the planner accepted the raw orientation `6.99999999999999999` as 7 and the edge `1.0000000000000000001` as 1. Edge also accepted that fractional coordinate. In a normal report, replacing a zero difference count with `1e-400` still yielded `CONSISTENT`. All three conversions lost information before validation. The two CLIs also accepted duplicate orientation or status fields by silently retaining the last value.

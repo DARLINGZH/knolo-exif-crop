@@ -6,31 +6,51 @@ export function inspectJPEG(buffer) {
   const bad=()=>{throw new Error('INVALID_JPEG')};
   if(bytes.length<4 || bytes[0]!==255 || bytes[1]!==216) bad();
   if(bytes.length>32*1024*1024) throw new Error('SIZE_LIMIT');
-  let pos=2, width, height, orientation=null, start=0;
+  let pos=2, width, height, orientation=null, start=0, sawScan=false;
   const parts=[];
   while(pos+1<bytes.length) {
     const marker=pos;
     if(bytes[pos++]!==255)bad();
     while(bytes[pos]===255)pos++;
     const kind=bytes[pos++];
-    if(pos+2>bytes.length || kind===217)bad();
+    if(kind===0xd9){
+      if(!sawScan)bad();
+      // Decode just the first complete image, excluding any trailing data.
+      parts.push(bytes.subarray(start,pos));
+      return {width,height,orientation,parts};
+    }
+    if(pos+2>bytes.length || kind===0 || kind===1 || (kind>=0xd0 && kind<=0xd8))bad();
     const length=view.getUint16(pos);
     const base=pos+2,end=pos+length;
     if(length<2 || end>bytes.length)bad();
     if(kind===218){
-      if(!width || !height || end>=bytes.length)bad();
-      parts.push(bytes.subarray(start));
-      return {width,height,orientation,parts};
+      if(!width || !height || length<8 || length!==6+2*bytes[base])bad();
+      // A scan is not the end of the file. Skip entropy bytes, stuffed FF
+      // and restart markers. Resume segment parsing at the next real marker.
+      let cursor=end;
+      for(;;){
+        const at=bytes.indexOf(0xff,cursor);
+        if(at<0)bad();
+        cursor=at+1;
+        while(bytes[cursor]===0xff)cursor++;
+        const next=bytes[cursor++];
+        if(next===0 || (next>=0xd0 && next<=0xd7))continue;
+        if(at===end || next===undefined)bad();
+        pos=at;
+        break;
+      }
+      sawScan=true;
+      continue;
     }
     if([192,193,194].includes(kind)){
-      if(length<8 || width) bad();
+      if(length<11 || length!==8+3*bytes[base+5] || width)bad();
       height=view.getUint16(base+1);
       width=view.getUint16(base+3);
       if(!width || !height)bad();
       if(width*height>16000000 || Math.max(width,height)>8192)throw new Error('SIZE_LIMIT');
     }
     if(kind===225) {
-      parts.push(bytes.subarray(start,marker));
+      if(start<marker)parts.push(bytes.subarray(start,marker));
       start=end;
       if(length>=8 && String.fromCharCode(...bytes.subarray(base,base+6))==='Exif\0\0') {
         const t=base+6;
