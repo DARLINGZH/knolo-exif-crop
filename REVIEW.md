@@ -1,5 +1,22 @@
 # CropProof review log
 
+## 2026-12-15 · A crop touching the left edge
+
+At `0ad525a`, replacing the left edge in `examples/job.json` with `-0`
+made `node audit.mjs --expect-input examples/job.json examples/report-ok.json`
+return `INPUT_MISMATCH`. JavaScript preserves the sign during parsing but
+exports either zero as `0`. Both edges refer to the same pixel.
+
+The auditor now treats signed zeros alike in input crop coordinates only,
+after validating the original number tokens. The CLI tests write literal
+`-0.0` in the job and `-0` in the report in separate runs. Each matches.
+The tiny nonzero value `-1e-400` remains invalid on either side, a one-pixel
+shift still fails, and a matched reversed report remains blocked.
+
+Local checks passed with `npm run check`, `npm run demo`, the four Edge
+report downloads and all eight Windows decoder cases. The five notes,
+V5 pack and recorded receipt bytes are unchanged.
+
 ## 2026-12-15 · Can the right receipts accompany the wrong crop?
 
 At `f1b3ff3`, I checked two reports based on the built-in illustration.

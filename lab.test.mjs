@@ -34,6 +34,16 @@ test('a consistent report for the adjacent crop is stale for this job',()=>{
     writeFileSync(job,text);
     writeFileSync(file,JSON.stringify(report));
     assert.equal(check(args,'CONSISTENT').inputMatched,true);
+    // Use raw JSON on each side. A stringify round trip erases signed zero.
+    const edge='"crop":[0,';
+    assert.ok(text.includes(edge) && JSON.stringify(report).includes(edge));
+    writeFileSync(job,text.replace(edge,'"crop":[-0.0,'));
+    assert.equal(check(args,'CONSISTENT').inputMatched,true);
+    writeFileSync(job,text);
+    writeFileSync(file,JSON.stringify(report).replace(edge,'"crop":[-0,'));
+    assert.equal(check(args,'CONSISTENT').inputMatched,true);
+    writeFileSync(file,JSON.stringify(report).replace(edge,'"crop":[-1e-400,'));
+    check(args,'INVALID_REPORT');
     report.input.crop=[1,160,321,640];
     report.plan=locate(report.input);
     writeFileSync(file,JSON.stringify(report));
@@ -42,7 +52,8 @@ test('a consistent report for the adjacent crop is stale for this job',()=>{
     check([...args,file],'INVALID_INPUT');
     check(args.slice(0,2),'INVALID_INPUT');
     check(['--expect-input',job,'examples/report-reversed.json'],'BLOCKED');
-    for(const invalid of [text.replace('800','800.0000000000000001'),
+    for(const invalid of [text.replace(edge,'"crop":[-1e-400,'),
+      text.replace('800','800.0000000000000001'),
       text.replace('"width":','"width":7,"width":'),
       JSON.stringify({...request,receipts:{}}),JSON.stringify(report)]){
       writeFileSync(job,invalid);
