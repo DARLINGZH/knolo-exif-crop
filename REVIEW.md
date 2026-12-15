@@ -1,5 +1,23 @@
 # CropProof review log
 
+## 2026-12-15 · Which verified receipts can substitute for one another?
+
+The previous direction test repeated 64 tag pairs for four display settings.
+It left substitutions involving the mirror, decoder and boundary rules
+partly untested. The new test tries every stored receipt against each of
+the eleven rule requests. It keeps the 32 display checks separate.
+
+| Result | Pairs | Example |
+| --- | ---: | --- |
+| PASS | 11 | The mirror request gets the mirror receipt. |
+| INCOMPLETE | 1 | The tag 7 request gets 96 of the required 596 bytes. |
+| WRONG_RULE | 153 | A decoder receipt and a tag 1 receipt identify the same note but answer different queries. |
+
+Run `npm run check` to reproduce all 165 comparisons and independently
+verify and cite the 15 saved bundles. The request comes from the host.
+Receipt verification alone cannot determine which rule the host needed.
+These counts describe this fixed set of examples, not a real-world error rate.
+
 ## 2026-12-15 · A crop touching the left edge
 
 At `0ad525a`, replacing the left edge in `examples/job.json` with `-0`

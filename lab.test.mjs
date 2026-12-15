@@ -148,10 +148,24 @@ test('15 receipt plans and eight directions, including shared documents',()=>{
     const input={...seven.input,orientation:tag,mirrored,pixels,crop:[0,1,2,3]};
     assert.deepEqual(required(input),['tag'+tag,'edges',...(mirrored?['mirror']:[]),...(pixels==='upright'?['decoder']:[])]);
     assert(replayGrid(raw,input).ok);
-    for(let other=1;other<=8;other++)
-      assert.equal(relevance(proof('tag'+tag),read('tag'+other)),tag===other?'PASS':'WRONG_RULE');
   }
   assert.equal(proof('tag6').objectId,proof('tag8').objectId);
+});
+test('each of 11 rule requests distinguishes all 15 stored receipts',()=>{
+  const roles=['tag1','tag2','tag3','tag4','tag5','tag6','tag7','tag8','edges','mirror','decoder'];
+  const totals={PASS:0,INCOMPLETE:0,WRONG_RULE:0};
+  assert.equal(new Set(rows.map(row=>row.id)).size,15);
+  for(const {id} of rows){
+    const offered=read(id);
+    for(const role of roles){
+      const expected=id===role?'PASS':
+        id==='short7' && role==='tag7'?'INCOMPLETE':'WRONG_RULE';
+      const actual=relevance(proof(role),offered);
+      assert.equal(actual,expected,role+' received '+id);
+      totals[actual]++;
+    }
+  }
+  assert.deepEqual(totals,{PASS:11,INCOMPLETE:1,WRONG_RULE:153});
 });
 test('raw query collision, incomplete passage and wrong answer are distinct',()=>{
   for(const n of [6,7,8]){
