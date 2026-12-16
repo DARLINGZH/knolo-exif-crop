@@ -356,10 +356,13 @@ function layout(){
   const z=el('zone'),ratio=Math.min((z.clientWidth-32)/screen.width,(z.clientHeight-32)/screen.height);
   Object.assign(el('wrap').style,{width:ratio*screen.width+'px',height:ratio*screen.height+'px'});
 }
-function showCrop(){
-  const [x,y,r,b]=crop, w=screen.width,h=screen.height;
+function outline([x,y,r,b]){
+  const w=screen.width,h=screen.height;
   Object.assign(el('selection').style,{left:100*x/w+'%',top:100*y/h+'%',width:100*(r-x)/w+'%',height:100*(b-y)/h+'%'});
-  coords.forEach((c,i)=>{c.value=Number.isFinite(crop[i])?crop[i]:'';c.max=i%2?h:w});
+}
+function showCrop(){
+  outline(crop);
+  coords.forEach((c,i)=>{c.value=Number.isFinite(crop[i])?crop[i]:'';c.max=i%2?screen.height:screen.width});
 }
 function differences(a,b){
   const w=a.width,h=a.height;
@@ -373,6 +376,8 @@ function differences(a,b){
 }
 const record=id=>records.find(r=>r.id===id);
 function render(){
+  // Any other edit supersedes a pending preview, including a mode switch.
+  anchor=null;
   const tag=Number(el('orientation').value), state=el('mirror').value;
   const input={width:raw.width,height:raw.height,orientation:tag,crop,pixels:el('buffer').value,mirrored:state==='on'};
   const screenTag=tag||1;
@@ -480,18 +485,31 @@ function point(e){
   return [Math.min(screen.width-1,Math.max(0,Math.floor((e.clientX-r.left)*screen.width/r.width))),
     Math.min(screen.height-1,Math.max(0,Math.floor((e.clientY-r.top)*screen.height/r.height)))];
 }
+function dragBox(e){
+  const [x,y]=point(e),[a,b]=anchor.start;
+  return [Math.min(x,a),Math.min(y,b),Math.max(x,a)+1,Math.max(y,b)+1];
+}
 screen.onpointerdown=e=>{
-  if(!e.isPrimary||el('status').textContent==='NEED_CONTEXT')return;
-  screen.setPointerCapture(e.pointerId);anchor=point(e);
+  if(anchor||loading||!e.isPrimary||e.button!==0||el('status').textContent==='NEED_CONTEXT')return;
+  screen.setPointerCapture(e.pointerId);
+  anchor={id:e.pointerId,start:point(e)};
+  el('save').disabled=el('report').disabled=true;
 };
 screen.onpointermove=e=>{
-  if(!anchor||!e.isPrimary)return;
-  const [x,y]=point(e),[a,b]=anchor;
-  crop=[Math.min(x,a),Math.min(y,b),Math.max(x,a)+1,Math.max(y,b)+1];
-  el('selection').hidden=false;showCrop();el('save').disabled=true;el('report').disabled=true;
+  if(anchor?.id!==e.pointerId)return;
+  // Preview the outline only. Keep the job and exact field text until release.
+  el('selection').hidden=false;
+  outline(dragBox(e));
 };
-screen.onpointerup=e=>{if(anchor&&e.isPrimary){screen.onpointermove(e);anchor=null;render()}};
-screen.onpointercancel=()=>{anchor=null;render()};
+screen.onpointerup=e=>{
+  if(anchor?.id!==e.pointerId)return;
+  crop=dragBox(e);
+  render();
+};
+screen.onpointercancel=screen.onlostpointercapture=e=>{
+  if(anchor?.id===e.pointerId)render();
+};
+window.addEventListener('blur',()=>{if(anchor)render()});
 function reset(next,tag){
   raw=next;nativeTag=tag;anchor=null;beforeFault=null;
   el('orientation').value=String(tag||0);el('buffer').value='stored';el('mirror').value='off';
@@ -502,6 +520,7 @@ async function openFile(file){
   if(!file)return;
   const n=++requestId;
   loading=true;
+  if(anchor)render();
   el('report').disabled=el('save').disabled=true;
   const error=el('error');error.hidden=false;error.textContent=t('wait');
   try{

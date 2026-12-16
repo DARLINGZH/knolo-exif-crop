@@ -48,6 +48,44 @@ try {
     assert.deepEqual(JSON.parse(await page.locator('#trace').textContent()).input.crop,[12,161,320,640]);
   }
   await page.locator('#reset').click();
+  // Interrupt real touch drags before release, including a drag that would
+  // otherwise replace an invalid crop with an exportable one.
+  const touchPage=await browser.newPage({offline:true,hasTouch:true,viewport:{width:1060,height:860}});
+  await touchPage.goto(new URL('index.html',import.meta.url).href);
+  const session=await touchPage.context().newCDPSession(touchPage);
+  const job=()=>touchPage.evaluate(()=>({
+    fields:Array.from(document.querySelectorAll('#coords input'),f=>f.value),
+    trace:document.querySelector('#trace').textContent,
+    status:document.querySelector('#status').textContent,
+    disabled:['save','report'].map(id=>document.getElementById(id).disabled)
+  }));
+  for(const invalid of [false,true]){
+    if(invalid){
+      const field=touchPage.locator('#coords input').first();
+      await field.fill('1.0000000000000000001');
+      await field.press('Tab');
+    }
+    const before=await job();
+    assert.equal(before.status,invalid?'INVALID_INPUT':'PASS');
+    const screen=touchPage.locator('#screen');
+    await screen.scrollIntoViewIfNeeded();
+    const box=await screen.boundingBox();
+    const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{
+      type,touchPoints:x===undefined?[]:[{id:1,x:box.x+x,y:box.y+y}]
+    });
+    const selection=touchPage.locator('#selection');
+    const initial=await selection.boundingBox();
+    await touch('touchStart',15,16);
+    await touch('touchMove',83,123);
+    await touchPage.waitForFunction(()=>!document.querySelector('#selection').hidden &&
+      document.querySelector('#selection').getBoundingClientRect().width<100);
+    assert.deepEqual((await job()).disabled,[true,true]);
+    await touch('touchCancel');
+    assert.deepEqual((await job()).fields,before.fields);
+    assert.deepEqual(await job(),before);
+    assert.deepEqual(await selection.boundingBox(),initial);
+  }
+  await touchPage.close();
   await page.screenshot({path:'.work/desktop.png',fullPage:true});
   for (const [i,want] of ['PASS','WRONG_RULE','INCOMPLETE','WRONG_ORDER','PASS'].entries()) {
     await page.locator('nav button').nth(i%4).click();
@@ -79,6 +117,19 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   await page.screenshot({path:'.work/mobile.png',fullPage:true});
   const rect=await page.locator('#screen').boundingBox();
+  const priorTrace=await page.locator('#trace').textContent();
+  await page.locator('#screen').evaluate(canvas=>{
+    canvas.addEventListener('gotpointercapture',e=>canvas.releasePointerCapture(e.pointerId),{once:true});
+  });
+  await page.mouse.move(rect.x+20,rect.y+25);
+  await page.mouse.down();
+  assert(await page.locator('#save').isDisabled());
+  await page.mouse.move(rect.x+56,rect.y+70);
+  await page.mouse.move(rect.x+112,rect.y+130);
+  await page.mouse.up();
+  assert.equal(await page.locator('#trace').textContent(),priorTrace);
+  assert(await page.locator('#save').isEnabled());
+  assert(await page.locator('#report').isEnabled());
   await page.mouse.move(rect.x+20,rect.y+25);
   await page.mouse.down();
   await page.mouse.move(rect.x+112,rect.y+130);

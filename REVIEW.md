@@ -1,5 +1,25 @@
 # CropProof review log
 
+## 2026-12-16 · Discard interrupted crop gestures
+
+In an offline Edge touch session, I started with the illustration's
+`[0,160,320,640]` crop, dragged a new rectangle and sent a touch cancellation
+before release. The viewer accepted the unfinished rectangle and enabled PNG
+and report export. Repeating this with an invalid left edge of
+`1.0000000000000000001` also changed the verdict from INVALID_INPUT to PASS.
+
+The moving outline now previews the drag. Only release of the initiating
+pointer applies the rectangle. Both exports stay disabled during the gesture.
+Cancellation, lost capture and window focus loss discard the preview. A new
+edit supersedes the drag. The image pin and receipt files are unchanged.
+
+The Edge integration test sends touch cancellation on both starting jobs
+and compares the fields, selection, verdict, report text and export controls
+before and after. It also releases mouse capture mid-drag, then completes a
+fresh drag. These checks passed on Windows. The independent Windows decoder
+matched all eight synthetic orientation fixtures with zero channel difference.
+The touch events were emulated in a desktop browser.
+
 ## 2026-12-16 · Keep the user's crop when leaving a fault demo
 
 With the illustration open, set the left edge to 400 while the right edge
