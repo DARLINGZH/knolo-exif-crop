@@ -17,6 +17,23 @@ try {
   const status=()=>page.locator('#status').textContent();
   assert.equal(await status(),'PASS',errors.join(' '));
   const left=page.locator('#coords input').first();
+  // Inspect the live verdict while the editor still has focus. Blur would
+  // hide stale reports by firing a later change event.
+  for(const value of ['400','','1.0000000000000000001']){
+    await left.fill(value);
+    assert.equal(await status(),'INVALID_INPUT');
+    assert(await page.locator('#save').isDisabled());
+    assert(await page.locator('#report').isDisabled());
+    assert(!(await page.locator('#trace').textContent()).includes('cropproof-report-v1'));
+    await left.fill('12');
+    assert.equal(await status(),'PASS');
+    assert.deepEqual(JSON.parse(await page.locator('#trace').textContent()).input.crop,[12,160,320,640]);
+  }
+  await left.fill('');
+  await left.pressSequentially('10e-1');
+  assert.equal(await left.inputValue(),'10e-1');
+  assert.equal(await status(),'PASS');
+  assert.equal(JSON.parse(await page.locator('#trace').textContent()).input.crop[0],1);
   await left.fill('1.0000000000000000001');
   await left.press('Tab');
   assert.equal(await status(),'INVALID_INPUT','Reject a fraction even when binary64 rounds to 1');

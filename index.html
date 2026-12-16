@@ -349,7 +349,10 @@ const controls=['orientation','buffer','mirror'];
 const buttons=Array.from(el('modes').children);
 const coords=Array.from({length:4},(_,i)=>{
   const field=document.createElement('input');field.type='number';field.min='0';field.step='1';
-  field.onchange=()=>{crop=coords.map(f=>exactInteger(f.value)?f.valueAsNumber:NaN);render()};
+  field.oninput=field.onchange=()=>{
+    crop=coords.map(f=>exactInteger(f.value)?f.valueAsNumber:NaN);
+    render({editingEdges:true});
+  };
   el('coords').append(field);return field;
 });
 function layout(){
@@ -360,8 +363,10 @@ function outline([x,y,r,b]){
   const w=screen.width,h=screen.height;
   Object.assign(el('selection').style,{left:100*x/w+'%',top:100*y/h+'%',width:100*(r-x)/w+'%',height:100*(b-y)/h+'%'});
 }
-function showCrop(){
+function showCrop(editingEdges){
   outline(crop);
+  // Writing a normalized number back mid-keystroke can erase an exponent or move the caret.
+  if(editingEdges)return;
   coords.forEach((c,i)=>{c.value=Number.isFinite(crop[i])?crop[i]:'';c.max=i%2?screen.height:screen.width});
 }
 function differences(a,b){
@@ -375,13 +380,14 @@ function differences(a,b){
   return errors;
 }
 const record=id=>records.find(r=>r.id===id);
-function render(){
+function render({editingEdges=false}={}){
   // Any other edit supersedes a pending preview, including a mode switch.
   anchor=null;
   const tag=Number(el('orientation').value), state=el('mirror').value;
   const input={width:raw.width,height:raw.height,orientation:tag,crop,pixels:el('buffer').value,mirrored:state==='on'};
   const screenTag=tag||1;
-  draw(screen,raw,screenTag,input.mirrored);layout();
+  // Editing a rectangle leaves the decoded preview and its orientation intact.
+  if(!editingEdges){draw(screen,raw,screenTag,input.mirrored);layout()}
   const original=nativeTag?'EXIF '+nativeTag:t('noTag');
   write('origin',(raw===sourceImage?t('example'):'JPEG')+' · '+original+(tag && tag!==nativeTag?' · '+t(mode?'sim':'override'):''));
   write('dims',screen.width+' × '+screen.height);
@@ -402,10 +408,10 @@ function render(){
   if(!plan){
     setStatus(waitFor?'NEED_CONTEXT':'INVALID_INPUT');write('trace',el('why').textContent);
     el('report').disabled=true;
-    if(waitFor)showCrop();
+    if(waitFor)showCrop(editingEdges);
     return;
   }
-  el('selection').hidden=false;showCrop();
+  el('selection').hidden=false;showCrop(editingEdges);
   const [l,u,r,b]=crop;
   write('box',(r-l)+' × '+(b-u));
   write('bounds','['+plan.bounds.join(', ')+')');

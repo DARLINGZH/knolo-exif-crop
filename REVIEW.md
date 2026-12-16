@@ -1,5 +1,23 @@
 # CropProof review log
 
+## 2026-12-17 · Does the verdict describe the value still being typed?
+
+In the initial illustration, replace the left edge of 0 with 400 and keep
+focus in the field. The right edge is 320. Edge still showed PASS, a JSON
+trace for 0 and two enabled export controls until Enter or focus loss.
+The first new browser assertion reproduced this stale verdict. The test
+did not establish that a click would download an incorrect file.
+
+The viewer now checks each input event against the existing preview.
+An empty field, an inverted box or a fraction that rounds to an integer
+immediately clears the old trace and disables both exports. A valid edit
+updates the trace while the field has focus. Leaving the editor's text
+alone during redraw also lets a user finish typing `10e-1`.
+
+The Edge regression checks those three invalid edits, recovery to 12
+and character-by-character exponent input. All passed, along with the
+128 corner crops, 384 adjacent crops and eight Windows decoder comparisons.
+
 ## 2026-12-17 · Do adjacent crops leave a gap?
 
 Two neighboring crops can look correct even when they reuse the same
