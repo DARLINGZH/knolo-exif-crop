@@ -1,5 +1,25 @@
 # CropProof review log
 
+## 2026-12-16 · Check the pixels in the downloaded PNG
+
+The browser test checked the viewer's canvas and the size of one PNG.
+As a negative control, I copied the output canvas at encoding time and
+flipped one bit in the red channel at (9, 11) on the copy. The viewer
+still showed the correct image. The previous test passed the altered file.
+This was a gap in test coverage. I found no corruption in the viewer.
+
+The browser test now downloads a 20 × 23 crop for every combination of
+eight EXIF orientations, two buffer layouts and two mirror settings.
+It decodes each PNG into a fresh canvas and compares all 14,720 pixels
+with the native JPEG reference, using a separate coordinate calculation
+for reflection. The same negative control failed at (9, 11) on the first
+download, with a red value of 178 where 50 was expected. The control
+was confined to the local test session. The viewer, pack and receipts
+are unchanged. Run `node browser.test.mjs` with Edge and Playwright to
+check the real downloads. All 32 passed in Edge on Windows. The separate
+Windows decoder matched the eight source frames with zero channel difference.
+The JSON audit still reports `pixelsVerified: false`.
+
 ## 2026-12-16 · Discard interrupted crop gestures
 
 In an offline Edge touch session, I started with the illustration's

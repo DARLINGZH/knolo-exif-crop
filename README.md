@@ -111,7 +111,10 @@ The page replays the recorded rule checks and compares the current pixels locall
 The optional [browser test](browser.test.mjs) needs Playwright and Edge. Set `CROP_PLAYWRIGHT` to an installed Playwright module directory if needed. Run `node browser.test.mjs` and, on Windows, `./windows-check.ps1` in PowerShell. The test generates eight synthetic JPEG fixtures locally, compares native browser orientation with explicit decoding and checks 32 crop combinations. The Windows script compares all channels with System.Drawing, allowing a difference of four levels for decoder rounding. Rebuild the page with `node make-viewer.mjs`.
 
 The same run checks all four single-pixel corners in each combination (128 crops).
-It also checks that the JSON and PNG downloads omit a synthetic JPEG comment
+It downloads 32 PNG crops of 20 × 23 pixels, decodes each one and checks every
+RGBA value against the corresponding location in the native JPEG frame.
+The JSON audit alone cannot establish that a downloaded PNG has the right pixels.
+The browser test also checks that the JSON and PNG downloads omit a synthetic JPEG comment
 and the source filename. See the [review log](REVIEW.md) for the comparison method.
 
 ## Pin and disclosure

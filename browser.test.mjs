@@ -158,6 +158,16 @@ try {
   // Keep a synthetic marker in a JPEG comment, separate from the filename.
   const marker=Buffer.from('fixture-comment-must-stay-local');
   const comment=Buffer.concat([Buffer.from([255,254,0,marker.length+2]),marker]);
+  async function downloadCrop(id,filename){
+    const pending=page.waitForEvent('download');
+    await page.locator('#'+id).click();
+    const exported=await pending;
+    assert.equal(exported.suggestedFilename(),filename);
+    const data=readFileSync(await exported.path());
+    assert(!data.includes(marker));
+    assert(!data.includes(Buffer.from('private-test.jpg')));
+    return data;
+  }
   for(let tag=1;tag<=8;tag++){
     const bytes=tagged(tag);
     assert.equal(inspectJPEG(bytes).orientation,tag);
@@ -203,29 +213,37 @@ try {
       });
       assert.equal(await status(),'PASS');
       assert.deepEqual(await page.locator('#out').evaluate(c=>[c.width,c.height]),[20,23]);
+      // Check the downloaded bytes, independently of the viewer's verdict.
+      const png=await downloadCrop('save','cropproof.png');
+      assert.equal(png.readUInt32BE(0),0x89504e47);
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[20,23]);
+      const decoded=await page.evaluate(async bytes=>{
+        const image=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/png'}));
+        const c=document.createElement('canvas');
+        c.width=image.width;c.height=image.height;
+        const ctx=c.getContext('2d');
+        ctx.drawImage(image,0,0);image.close();
+        return Array.from(ctx.getImageData(0,0,c.width,c.height).data);
+      },Array.from(png));
+      const width=corners[0].w;
+      for(let y=0;y<23;y++)for(let x=0;x<20;x++){
+        const sx=mirror==='on'?width-1-(x+1):x+1;
+        const src=4*((y+3)*width+sx),dst=4*(y*20+x);
+        assert.deepEqual(decoded.slice(dst,dst+4),pixels.slice(src,src+4),
+          ['PNG',tag,buffer,mirror,x,y].join('/'));
+      }
     }
   }
-  console.log('PASS: 128 single-pixel corners against the native frame.');
-  for (const id of ['save','report']){
-    const download=page.waitForEvent('download');
-    await page.locator('#'+id).click();
-    const exported=await download;
-    assert.equal(exported.suggestedFilename(),id==='save'?'cropproof.png':'cropproof.json');
-    const data=readFileSync(await exported.path());
-    assert(!data.includes(marker));
-    assert(!data.includes(Buffer.from('private-test.jpg')));
-    if(id==='save'){
-      assert.equal(data.readUInt32BE(0),0x89504e47);
-      assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[20,23]);
-    }else{
-      assert.equal(JSON.parse(data).status,'PASS');
-      assert(!/private-test|data:image|GPS/i.test(data.toString()));
-      const checked=spawnSync(process.execPath,['audit.mjs'],{input:data,encoding:'utf8',windowsHide:true,timeout:60000});
-      assert.equal(checked.status,0,checked.stdout);
-      const audited=JSON.parse(checked.stdout);
-      assert.deepEqual(audited.checked,['tag8','edges','mirror','decoder']);
-      assert.equal(audited.pixelsVerified,false);
-    }
+  console.log('PASS: 128 single-pixel corners and 32 decoded PNG downloads against the native frame.');
+  {
+    const data=await downloadCrop('report','cropproof.json');
+    assert.equal(JSON.parse(data).status,'PASS');
+    assert(!/private-test|data:image|GPS/i.test(data.toString()));
+    const checked=spawnSync(process.execPath,['audit.mjs'],{input:data,encoding:'utf8',windowsHide:true,timeout:60000});
+    assert.equal(checked.status,0,checked.stdout);
+    const audited=JSON.parse(checked.stdout);
+    assert.deepEqual(audited.checked,['tag8','edges','mirror','decoder']);
+    assert.equal(audited.pixelsVerified,false);
   }
   // Both late APP1 tags are inside the first image, before its end marker.
   const late=n=>Buffer.concat([tagged(7).subarray(0,-2),tagged(n).subarray(2,38),plain.subarray(-2)]);
