@@ -1,5 +1,25 @@
 # CropProof review log
 
+## 2026-12-16 · Can a larger search limit recover the missing rule?
+
+The previous replay asked for one hit. That showed the first result but
+left open whether the correct note was second. With MCP 0.2.4 and a
+limit of five, each of `EXIF 6`, `EXIF 7` and `EXIF 8` returned two full
+matches, rotation and preview mirror. The diagonal note was absent.
+The eight tag keys and the three supporting queries each returned just
+their intended note in the same five-object image.
+
+Both `npm run check` and `npm run demo` now exercise those 14 searches.
+The replay exports, redacts, verifies and cites a fresh two-hit receipt
+for `EXIF 7`. The query, match mode, pin and first byte range equal the
+one-hit control. When each receipt is checked against the raw query's own
+expected rotation note, the control passes and the wider receipt yields
+`WRONG_RULE`. Against the actual tag 7 requirement, even the one-hit
+control fails. This separates the number of results from the choice of
+rule. Both commands passed locally, including all 14 unit tests. The new
+receipt stays in the local run directory. The 15 shipped bundles and
+image pin are unchanged.
+
 ## 2026-12-16 · Check the pixels in the downloaded PNG
 
 The browser test checked the viewer's canvas and the size of one PNG.

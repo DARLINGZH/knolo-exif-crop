@@ -56,6 +56,38 @@ if (mode !== '--record') assert.deepEqual(json(join(shipped,'pin.json')),pin);
 console.log('Pinned V5',sha256,stateRoot);
 
 const hits={};
+// A top result alone cannot tell us whether the query also matches another note.
+// Search the entire five-object fixture without changing the published receipts.
+async function checkAlternatives(call) {
+  for (const {id:key,query} of requests) {
+    if (key==='short7') continue;
+    const {hits:all}=await call('knolo_search',{query,limit:chunks});
+    const expected=key.startsWith('raw') ? [hits.tag6.objectId,hits.mirror.objectId] : [hits[key].objectId];
+    assert.deepEqual(all.map(h=>h.objectId).sort(),expected.sort(),key+' search alternatives');
+    assert(all.every(h=>h.match==='all'),key);
+    if (key!=='raw7') continue;
+
+    // Keep the query, leading object, range and pin identical. Only the
+    // extra result should prevent use as a single-rule receipt.
+    const file=join(tmp,'two-hits.json');
+    run(cli,'receipt','export',all[0].receiptId,'--config',mounts,'--redact','--out',file);
+    const verify=run(cli,'receipt','verify',file,'--pack',image);
+    const cite=run(cli,'receipt','cite',file,'--pack',image);
+    assert(verify.ok && verify.redactedCaller && verify.integrity==='record-and-replay');
+    assert.equal(cite.bundleSha256,'sha256-'+sha(readFileSync(file)));
+    const one=json(join(out,'raw7.json')).receipt, two=json(file).receipt;
+    for(const field of ['query','match','byteSha256','stateRoot'])
+      assert.equal(two[field],one[field],field);
+    assert.equal(two.hitCount,2);
+    assert.equal(two.returned.length,2);
+    assert.deepEqual(two.returned[0],one.returned[0]);
+    assert.equal(two.returned[1].objectId,hits.mirror.objectId);
+    const ref={query,objectId:hits.raw7.objectId,bytes:hits.raw7.bytes,verify};
+    assert.equal(relevance(ref,one),'PASS');
+    assert.equal(relevance(ref,two),'WRONG_RULE');
+  }
+  console.log('Five-note search: 11 unique rule queries. EXIF 6, 7 and 8 each hit rotation and mirror.');
+}
 async function readNotes(clipped) {
   put(mounts, {...(clipped?{maxExcerptBytes:96}:{}),agentId:'box',sessionId:'crop',auditDir:join(tmp,'audit'),
     mounts:[{id:'files',path:image,sha256,stateRoot,agents:['box'],principal:'box:reader',
@@ -108,6 +140,7 @@ async function readNotes(clipped) {
       if(mode!=='--verify') run(cli,'receipt','export',hit.receiptId,'--config',mounts,
         '--redact','--out',join(out,key+'.json'));
     }
+    if(!clipped) await checkAlternatives(call);
   } finally {
     server.stdin.end();
     server.kill();

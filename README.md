@@ -4,6 +4,8 @@
 
 **Three searches. Three valid receipts. One wrong rule.** With the pinned MCP version, `EXIF 6`, `EXIF 7` and `EXIF 8` all reduce to `exif`. At a limit of one, they return the same rotation note. It explains 6 and 8. A photo tagged 7 needs a reflection.
 
+Does asking for more results help? Run `npm run demo` to search all five notes. Each raw query above finds both rotation and preview mirroring. Neither result supplies the diagonal reflection for tag 7. All eleven structured rule queries have a single match in this pack. The replay exports a fresh two-hit receipt for `EXIF 7` and checks it with the CLI. Even with the same first excerpt, it fails the host's single-rule check.
+
 Download **[index.html](index.html)** using GitHub’s Download raw file button and open it locally. Try **Search “EXIF 7”**, **Clip to 96 bytes**, then **Reverse rows**. All three failures have an authentic receipt. Only the last one changes the picture.
 
 ![An upright cabin and a reversed crop occupy identical source bounds. The checker stops the export.](examples/reverse.png)
