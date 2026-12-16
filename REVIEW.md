@@ -1,5 +1,26 @@
 # CropProof review log
 
+## 2026-12-17 · Do adjacent crops leave a gap?
+
+Two neighboring crops can look correct even when they reuse the same
+row of a flat sky. The browser test now splits the preview into twelve
+uneven rectangles with shared edges and one-pixel strips. It counts
+visits to the source pixels using the input bounds shown by the viewer.
+Every source pixel must occur exactly once. A separate comparison checks
+each output channel against the browser's native JPEG decode, applying
+the preview mirror to the reference coordinates.
+
+Run `node browser.test.mjs` with Playwright and Edge installed. On Windows,
+all 384 tiles passed across eight EXIF orientations, two buffer layouts
+and two mirror settings. The 47 × 31 fixture gave 46,624 pixel comparisons
+across 32 frames. The existing 32 PNG downloads and 128 corner crops also
+passed. The Windows decoder agreed on all eight reference frames with
+maximum channel difference zero. The tile checks read the output canvas
+directly. They do not save 384 separate files.
+
+`npm run check` and `npm run demo` passed locally. This extends the
+browser tests only. The viewer, V5 image and 15 saved receipts are unchanged.
+
 ## 2026-12-16 · Can a larger search limit recover the missing rule?
 
 The previous replay asked for one hit. That showed the first result but

@@ -170,7 +170,8 @@ try {
   }
   for(let tag=1;tag<=8;tag++){
     const bytes=tagged(tag);
-    assert.equal(inspectJPEG(bytes).orientation,tag);
+    const metadata=inspectJPEG(bytes);
+    assert.equal(metadata.orientation,tag);
     writeFileSync('.work/orientation-'+tag+'.jpg',bytes);
     const upload=Buffer.concat([bytes.subarray(0,2),comment,bytes.subarray(2)]);
     await page.locator('#file').setInputFiles({name:'private-test.jpg',mimeType:'image/jpeg',buffer:upload});
@@ -207,6 +208,38 @@ try {
         const offset=4*(y*w+(mirror==='on'?w-1-x:x));
         assert.deepEqual(rgba,pixels.slice(offset,offset+4),[tag,buffer,mirror,x,y].join('/'));
       }
+      // Adjacent jobs must partition the source even where equal pixel values
+      // could hide a repeated row. Check the displayed bounds independently.
+      await page.evaluate(({tag,buffer,mirror,pixels,stored})=>{
+        const fields=document.querySelectorAll('#coords input');
+        const {width:w,height:h}=document.querySelector('#screen');
+        const out=document.querySelector('#out');
+        const [sw,sh]=buffer==='stored'?stored:[w,h];
+        const used=new Uint8Array(sw*sh);
+        const xs=[0,1,9,w-1,w],ys=[0,7,h-2,h];
+        for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
+          const [l,t,r,b]=[xs[i-1],ys[j-1],xs[i],ys[j]];
+          const label=[tag,buffer,mirror,l,t,r,b].join('/');
+          [l,t,r,b].forEach((v,k)=>fields[k].value=v);
+          fields[3].dispatchEvent(new Event('change'));
+          if(document.querySelector('#status').textContent!=='PASS' ||
+             out.width!==r-l || out.height!==b-t)throw Error('Tile size or status '+label);
+          const bounds=document.querySelector('#bounds').textContent;
+          const [x0,y0,x1,y1]=bounds.match(/-?\d+/g).map(Number);
+          if(!(0<=x0 && x0<x1 && x1<=sw && 0<=y0 && y0<y1 && y1<=sh &&
+               (x1-x0)*(y1-y0)===(r-l)*(b-t)))throw Error('Invalid input bounds '+label);
+          for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)
+            if(used[y*sw+x]++)throw Error('Source pixel reused '+label);
+          const rgba=out.getContext('2d').getImageData(0,0,r-l,b-t).data;
+          let pos=0;
+          for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+            const src=4*(y*w+(mirror==='on'?w-1-x:x));
+            for(let k=0;k<4;k++)if(rgba[pos++]!==pixels[src+k])
+              throw Error('Native pixel mismatch '+label+' at '+x+','+y);
+          }
+        }
+        if(used.includes(0))throw Error('Source gap '+[tag,buffer,mirror].join('/'));
+      },{tag,buffer,mirror,pixels,stored:[metadata.width,metadata.height]});
       await page.evaluate(()=>{
         const fields=document.querySelectorAll('#coords input');
         [1,3,21,26].forEach((n,i)=>fields[i].value=n);fields[3].dispatchEvent(new Event('change'));
@@ -235,6 +268,7 @@ try {
     }
   }
   console.log('PASS: 128 single-pixel corners and 32 decoded PNG downloads against the native frame.');
+  console.log('PASS: 384 adjacent crops cover each source pixel once and reproduce the native frame.');
   {
     const data=await downloadCrop('report','cropproof.json');
     assert.equal(JSON.parse(data).status,'PASS');
