@@ -1,5 +1,22 @@
 # CropProof review log
 
+## 2026-12-16 · Keep the user's crop when leaving a fault demo
+
+With the illustration open, set the left edge to 400 while the right edge
+is 320. Enter a fault demo, return to the normal view and change only the
+top edge to 161. Previously the fields showed the demo's left edge of 0.
+Editing the top edge silently accepted a different crop and enabled both
+exports. The same thing happened with a fractional edge that rounded to
+an integer in JavaScript.
+
+The viewer now restores the field text and limits along with the original
+coordinates. Invalid input keeps both exports disabled until the user
+corrects it. The offline browser test covers a reversed interval, a rounded
+fraction and an empty field across the three demos. It checks the final
+report after correction and also switches languages during a delayed JPEG
+read and after a decode error. Both messages now follow the selected
+language. The knowledge image, receipts and coordinate formulas are unchanged.
+
 ## 2026-12-15 · Which verified receipts can substitute for one another?
 
 The previous direction test repeated 64 tag pairs for four display settings.

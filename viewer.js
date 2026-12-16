@@ -165,19 +165,29 @@ function fitCrop(){
   crop=raw===sourceImage && w===480?[0,160,320,640]:[0,0,w,h];
 }
 let beforeFault;
+function restoreJob(){
+  if(!beforeFault)return;
+  controls.forEach((id,j)=>el(id).value=beforeFault.values[j]);
+  crop=beforeFault.crop;
+  // An invalid box skips showCrop(). Restore the actual text, including
+  // fractions that cannot be represented by the numeric crop array.
+  coords.forEach((field,j)=>{
+    field.max=beforeFault.fields[j].max;
+    field.value=beforeFault.fields[j].value;
+  });
+  beforeFault=null;
+}
 function setMode(i){
-  if(i && !mode) beforeFault={crop:crop.slice(),values:controls.map(id=>el(id).value)};
-  if(!i && mode && beforeFault){
-    controls.forEach((id,j)=>el(id).value=beforeFault.values[j]);
-    crop=beforeFault.crop;
-    beforeFault=null;
-  }
+  if(i && !mode) beforeFault={crop:crop.slice(),values:controls.map(id=>el(id).value),
+    fields:coords.map(({value,max})=>({value,max}))};
+  if(!i && mode)restoreJob();
   mode=i;
   if(i){el('orientation').value='7';el('buffer').value='stored';el('mirror').value='off';fitCrop()}
   render();
 }
 function translate(){
   document.documentElement.lang=lang?'zh-CN':'en';write('lang',lang?'EN':'中文');
+  if(!el('error').hidden)write('error',t(loading?'wait':'ERROR'));
   document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
   const tag=el('orientation').value||'7';
   el('orientation').replaceChildren(...labels[lang].map((s,i)=>new Option(i?i+' · '+s:s,String(i))));
@@ -189,11 +199,7 @@ buttons.forEach((b,i)=>b.onclick=()=>setMode(i));
 el('lang').onclick=()=>{lang=1-lang;translate()};
 controls.forEach(id=>el(id).onchange=()=>{
   const selected=el(id).value;
-  if(mode && beforeFault){
-    controls.forEach((k,j)=>el(k).value=beforeFault.values[j]);
-    crop=beforeFault.crop;
-    beforeFault=null;
-  }
+  if(mode)restoreJob();
   el(id).value=selected;
   if(id==='orientation')fitCrop();
   setMode(0);

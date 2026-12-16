@@ -25,6 +25,28 @@ try {
   await left.fill('10e-1');
   await left.press('Tab');
   assert.equal(await status(),'PASS');
+  // Never let the demo's left edge replace an invalid job when a different
+  // coordinate is edited after returning from a fault.
+  for(const [scenario,value] of ['400','1.0000000000000000001',''].entries()){
+    await page.locator('#reset').click();
+    await left.fill(value);
+    await left.press('Tab');
+    assert.equal(await status(),'INVALID_INPUT');
+    await page.locator('nav button').nth(scenario+1).click();
+    if(scenario===1)await page.selectOption('#mirror','on');
+    else await page.locator('nav button').first().click();
+    assert.equal(await left.inputValue(),value);
+    const top=page.locator('#coords input').nth(1);
+    await top.fill('161');
+    await top.press('Tab');
+    assert.equal(await status(),'INVALID_INPUT');
+    assert(await page.locator('#save').isDisabled());
+    assert(await page.locator('#report').isDisabled());
+    await left.fill('12');
+    await left.press('Tab');
+    assert.equal(await status(),'PASS');
+    assert.deepEqual(JSON.parse(await page.locator('#trace').textContent()).input.crop,[12,161,320,640]);
+  }
   await page.locator('#reset').click();
   await page.screenshot({path:'.work/desktop.png',fullPage:true});
   for (const [i,want] of ['PASS','WRONG_RULE','INCOMPLETE','WRONG_ORDER','PASS'].entries()) {
@@ -210,11 +232,16 @@ try {
   await page.waitForFunction(()=>typeof window.resumeRead==='function');
   for(let i=0;i<2;i++){
     await page.locator('#lang').click();
+    assert.equal(await page.locator('#error').textContent(),i?'正在读取…':'Reading JPEG…');
     assert(await page.locator('#save').isDisabled());
     assert(await page.locator('#report').isDisabled());
   }
   await page.evaluate(()=>window.resumeRead());
   await page.waitForFunction(()=>!document.querySelector('#error').hidden && document.querySelector('#error').textContent.includes('JPEG，'),null,{timeout:4000});
+  await page.locator('#lang').click();
+  assert.match(await page.locator('#error').textContent(),/previous image is unchanged/);
+  await page.locator('#lang').click();
+  assert.match(await page.locator('#error').textContent(),/保留原图/);
   assert.deepEqual(errors,[]);
   assert(await page.locator('#save').isEnabled());
   // A newer selection or reset wins even if an older read finishes last.
